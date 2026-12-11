@@ -1,308 +1,491 @@
-from collections import deque
 
-import numpy as np
+from utilitaires import (
+    dimensions,
+    cout_total,
+    afficher_proposition,
+    afficher_potentiels,
+    afficher_couts_potentiels,
+    afficher_couts_marginaux
+)
 
-BLOC = 256  # lignes traitées à la fois (limite la mémoire pour les grands n)
-
-
-# ---------------------------------------------------------------- Affichage
-def nom(s, n):
-    return f"P{s + 1}" if s < n else f"C{s - n + 1}"
-
-
-def arete(i, j):
-    return f"(P{i + 1}, C{j + 1})"
-
-
-def afficher_table(titre, cellules, droite=None, bas=None):
-    """Tableau aligné : toutes les colonnes ont la même largeur."""
-    n, m = len(cellules), len(cellules[0])
-    lignes = [[""] + [f"C{j + 1}" for j in range(m)]]
-    lignes += [[f"P{i + 1}"] + [str(x) for x in cellules[i]] for i in range(n)]
-    if droite is not None:
-        lignes[0].append("Provisions")
-        for i in range(n):
-            lignes[i + 1].append(str(droite[i]))
-    if bas is not None:
-        total = [str(sum(int(x) for x in droite))] if droite is not None else []
-        lignes.append(["Commandes"] + [str(x) for x in bas] + total)
-    largeur = max(len(x) for ligne in lignes for x in ligne)
-    trait = "+" + "+".join(["-" * (largeur + 2)] * len(lignes[0])) + "+"
-    print(f"\n{titre}")
-    print(trait)
-    for ligne in lignes:
-        print("| " + " | ".join(x.rjust(largeur) for x in ligne) + " |")
-        print(trait)
+from graphe_BFS import (
+    construire_graphe,
+    bfs,
+    detecter_cycle,
+    est_connexe,
+    rendre_connexe
+)
 
 
-def afficher_proposition(b, base, p, c):
-    n, m = b.shape
-    cellules = [[int(b[i, j]) if n + j in base[i] else "." for j in range(m)]
-                for i in range(n)]
-    afficher_table("Proposition de transport (. = hors base)", cellules, p, c)
+# ==================================================
+# 1. Maximisation du transport sur un cycle
+# ==================================================
+
+def maximiser_cycle(A, B, base, cycle,
+                    arete_entrante=None, verbose=True):
+
+    cycle = list(cycle)
+
+    if arete_entrante is not None:
+
+        # Commencer le cycle par l'arête améliorante
+        position = cycle.index(arete_entrante)
+
+        cycle = cycle[position:] + cycle[:position]
+
+    else:
+
+        # Choisir le sens qui ne fait pas augmenter
+        # le coût total du transport
+        variation = sum(
+            A[i][j] if k % 2 == 0 else -A[i][j]
+            for k, (i, j) in enumerate(cycle)
+        )
+
+        if variation > 0:
+            cycle = cycle[1:] + cycle[:1]
+
+    # Alternance des signes + et -
+    aretes_plus = cycle[::2]
+    aretes_moins = cycle[1::2]
+
+    # Calcul de la quantité maximale déplaçable
+    delta = min(B[i][j] for i, j in aretes_moins)
+
+    if verbose:
+
+        print("\n===== MAXIMISATION SUR LE CYCLE =====")
+
+        print("\nConditions sur les cases du cycle :")
+
+        for k, (i, j) in enumerate(cycle):
+
+            if k % 2 == 0:
+
+                print(
+                    f"P{i+1}-C{j+1} : "
+                    f"{B[i][j]} + delta >= 0"
+                )
+
+            else:
+
+                print(
+                    f"P{i+1}-C{j+1} : "
+                    f"{B[i][j]} - delta >= 0"
+                )
+
+        print("\ndelta >= 0")
+        print("Delta maximal :", delta)
+
+    # Recherche des arêtes pouvant sortir de la base
+    sortantes = [
+        (i, j)
+        for i, j in aretes_moins
+        if B[i][j] == delta
+    ]
+
+    # Addition de delta sur les cases positives
+    for i, j in aretes_plus:
+        B[i][j] += delta
+
+    # Soustraction de delta sur les cases négatives
+    for i, j in aretes_moins:
+        B[i][j] -= delta
+
+    if arete_entrante is not None:
+
+        # Pendant un pivot, supprimer une seule arête
+        # afin de conserver une base de n+m-1 arêtes
+        sortantes = [min(sortantes)]
+
+    # Suppression des arêtes sortantes
+    for i, j in sortantes:
+
+        base.remove((i, j))
+
+        if verbose:
+
+            print(
+                f"Arete supprimee : P{i+1} - C{j+1}"
+            )
+
+    if delta == 0 and verbose:
+        print("Pivot degenere : delta = 0")
+
+    return B, base, delta
 
 
-def cout_total(couts, b):
-    lignes, colonnes = np.nonzero(b)
-    return int(np.dot(np.asarray(couts)[lignes, colonnes].astype(np.int64),
-                      b[lignes, colonnes]))
+# ==================================================
+# 2. Correction de la proposition de transport
+# ==================================================
+
+def corriger_base(A, B, base, verbose=True):
+
+    n = len(A)
+    m = len(A[0])
+
+    # Supprimer les cycles éventuels
+    while True:
+
+        cycle = detecter_cycle(base, n, m, verbose)
+
+        if cycle is None:
+            break
+
+        B, base, _ = maximiser_cycle(
+            A, B, base, cycle,
+            verbose=verbose
+        )
+
+    # Vérifier la connexité du graphe
+    if not est_connexe(base, n, m, verbose):
+
+        # Ajouter des arêtes de quantité nulle
+        base = rendre_connexe(A, base, verbose)
+
+    return B, base
 
 
-# ---------------------------------------------------------------- Graphe
-def chercher_cycle(base):
-    """Parcours en largeur. Renvoie les sommets d'un cycle, ou None."""
-    parent = {}
-    for depart in range(len(base)):
-        if depart in parent:
+# ==================================================
+# 3. Calcul des potentiels par sommet
+# ==================================================
+
+def calculer_potentiels(A, base, verbose=True):
+
+    n = len(A)
+    m = len(A[0])
+
+    u = [None] * n
+    v = [None] * m
+
+    graphe = construire_graphe(base, n, m)
+
+    # Fixer arbitrairement le potentiel de P1 à zéro
+    u[0] = 0
+
+    # Parcours en largeur du graphe
+    ordre, parents = bfs(graphe, "P1")
+
+    if len(ordre) != n + m:
+        raise ValueError("Le graphe doit etre connexe.")
+
+    # Calcul des potentiels à partir des parents
+    for sommet in ordre:
+
+        parent = parents[sommet]
+
+        if parent is None:
             continue
-        parent[depart] = None
-        file = deque([depart])
-        while file:
-            s = file.popleft()
-            for v in base[s]:
-                if v not in parent:
-                    parent[v] = s
-                    file.append(v)
-                elif v != parent[s]:
-                    # On remonte jusqu'au premier ancêtre commun
-                    chemin_s = [s]
-                    while parent[chemin_s[-1]] is not None:
-                        chemin_s.append(parent[chemin_s[-1]])
-                    chemin_v = [v]
-                    while chemin_v[-1] not in chemin_s:
-                        chemin_v.append(parent[chemin_v[-1]])
-                    k = chemin_s.index(chemin_v[-1])
-                    return chemin_s[:k + 1] + chemin_v[:-1][::-1]
+
+        if sommet.startswith("P"):
+
+            i = int(sommet[1:]) - 1
+            j = int(parent[1:]) - 1
+
+            u[i] = A[i][j] - v[j]
+
+        else:
+
+            j = int(sommet[1:]) - 1
+            i = int(parent[1:]) - 1
+
+            v[j] = A[i][j] - u[i]
+
+    afficher_potentiels(u, v, verbose=verbose)
+
+    return u, v
+
+
+# ==================================================
+# 4. Calcul des coûts potentiels
+# ==================================================
+
+def couts_potentiels(u, v):
+
+    n = len(u)
+    m = len(v)
+
+    M = [[0 for j in range(m)] for i in range(n)]
+
+    for i in range(n):
+
+        for j in range(m):
+
+            M[i][j] = u[i] + v[j]
+
+    return M
+
+
+# ==================================================
+# 5. Calcul des coûts marginaux
+# ==================================================
+
+def couts_marginaux(A, u, v):
+
+    n = len(A)
+    m = len(A[0])
+
+    M = [[0 for j in range(m)] for i in range(n)]
+
+    for i in range(n):
+
+        for j in range(m):
+
+            M[i][j] = A[i][j] - (u[i] + v[j])
+
+    return M
+
+
+# ==================================================
+# 6. Recherche de la meilleure arête améliorante
+# ==================================================
+
+def meilleure_arete(M, base):
+
+    n = len(M)
+    m = len(M[0])
+
+    minimum = 0
+    arete = None
+
+    for i in range(n):
+
+        for j in range(m):
+
+            if (i, j) not in base:
+
+                if M[i][j] < minimum:
+
+                    minimum = M[i][j]
+                    arete = (i, j)
+
+    return arete
+
+
+# ==================================================
+# 7. Règle de Bland
+# ==================================================
+
+def arete_bland(M, base):
+
+    # Choisir la première arête améliorante
+    # dans l'ordre des indices
+
+    for i in range(len(M)):
+
+        for j in range(len(M[0])):
+
+            if (i, j) not in base and M[i][j] < 0:
+
+                return i, j
+
     return None
 
 
-def parcours(base, depart):
-    """Parcours en largeur : renvoie {sommet: parent} dans l'ordre de visite."""
-    parent = {depart: None}
-    file = deque([depart])
-    while file:
-        s = file.popleft()
-        for v in base[s]:
-            if v not in parent:
-                parent[v] = s
-                file.append(v)
-    return parent
+# ==================================================
+# 8. Méthode du marche-pied avec potentiel
+# ==================================================
 
+def marche_pied(A, B, base, verbose=True):
 
-def composantes(base):
-    vus, resultat = set(), []
-    for s in range(len(base)):
-        if s not in vus:
-            comp = list(parcours(base, s))
-            vus.update(comp)
-            resultat.append(comp)
-    return resultat
+    n, m = dimensions(A)
 
+    if dimensions(B) != (n, m):
+        raise ValueError("Matrices incompatibles.")
 
-def completer(a, base, comps, verbose):
-    """Relie les composantes avec les arêtes de coûts croissants (valeur 0)."""
-    n, m = a.shape
-    groupe = np.empty(n + m, dtype=np.int64)
-    for k, comp in enumerate(comps):
-        groupe[comp] = k
-    chef = list(range(len(comps)))
+    # Copies pour préserver les données initiales
+    B = [list(ligne) for ligne in B]
+    base = set(base)
 
-    def trouver(x):
-        while chef[x] != x:
-            chef[x] = chef[chef[x]]
-            x = chef[x]
-        return x
+    iteration = 0
 
-    restant = len(comps) - 1
-    for cout in range(int(a.min()), int(a.max()) + 1):
-        lignes, colonnes = np.nonzero(a == cout)
-        utiles = groupe[lignes] != groupe[n + colonnes]
-        for i, j in zip(lignes[utiles].tolist(), colonnes[utiles].tolist()):
-            x, y = trouver(groupe[i]), trouver(groupe[n + j])
-            if x != y:
-                chef[x] = y
-                base[i].add(n + j)
-                base[n + j].add(i)
-                if verbose:
-                    print(f"  Arête ajoutée : {arete(i, j)}, coût {cout}, quantité 0")
-                restant -= 1
-                if restant == 0:
-                    return
+    # Activation de Bland en cas de pivot dégénéré
+    utiliser_bland = False
 
-
-# ---------------------------------------------------------------- Cycles
-def cases_du_cycle(sommets, n):
-    """Transforme une suite de sommets (cycle fermé) en cases (i, j)."""
-    cases = []
-    for s, t in zip(sommets, sommets[1:] + sommets[:1]):
-        i, c = (s, t) if s < n else (t, s)
-        cases.append((i, c - n))
-    return cases
-
-
-def maximiser(b, base, cases, verbose):
-    """cases : signes alternés + - + - ... Renvoie delta."""
-    n = b.shape[0]
-    moins = cases[1::2]
-    delta = min(int(b[x]) for x in moins)
+    # Provisions et commandes de la proposition initiale
     if verbose:
-        print("  Conditions sur le cycle :")
-        for k, (i, j) in enumerate(cases):
-            signe = "+" if k % 2 == 0 else "-"
-            condition = "" if k % 2 == 0 else f" >= 0, donc delta <= {b[i, j]}"
-            print(f"    {arete(i, j)} : {b[i, j]} {signe} delta{condition}")
-        print(f"  delta = {delta}")
-    for k, case in enumerate(cases):
-        b[case] += delta if k % 2 == 0 else -delta
 
-    vides = sorted(x for x in moins if b[x] == 0)
-    # Pivot dégénéré (delta = 0) : une seule arête sort, la base reste un arbre
-    if delta == 0:
-        vides = vides[:1]
-    for i, j in vides:
-        base[i].discard(n + j)
-        base[n + j].discard(i)
-        if verbose:
-            print(f"  Arête supprimée : {arete(i, j)}")
-    return delta
+        P = [sum(ligne) for ligne in B]
 
+        C = [
+            sum(B[i][j] for i in range(n))
+            for j in range(m)
+        ]
 
-def rendre_arbre(a, b, base, p, c, verbose):
-    """Supprime les cycles puis rend le graphe connexe."""
-    n = a.shape[0]
-    cycle = chercher_cycle(base)
-    if cycle is None and verbose:
-        print("Test d'acyclicité (BFS) : acyclique")
-    while cycle is not None:
-        cases = cases_du_cycle(cycle, n)
-        # On oriente le cycle pour que le coût n'augmente pas
-        if sum((-1) ** k * int(a[x]) for k, x in enumerate(cases)) > 0:
-            cases = cases[1:] + cases[:1]
-        if verbose:
-            print("Cycle détecté : " + " - ".join(nom(s, n) for s in cycle + cycle[:1]))
-        maximiser(b, base, cases, verbose)
-        cycle = chercher_cycle(base)
+        print("\n========================================")
+        print(" METHODE DU MARCHE-PIED AVEC POTENTIEL")
+        print("========================================")
 
-    comps = composantes(base)
-    if len(comps) == 1:
-        if verbose:
-            print("Test de connexité (BFS) : connexe")
-        return
-    if verbose:
-        print(f"Test de connexité (BFS) : non connexe, {len(comps)} sous-graphes")
-        for k, comp in enumerate(comps, 1):
-            print(f"  Sous-graphe {k} : " + ", ".join(nom(s, n) for s in sorted(comp)))
-    completer(a, base, comps, verbose)
-    if verbose:
-        afficher_proposition(b, base, p, c)
-
-
-# ---------------------------------------------------------------- Potentiels
-def potentiels(a, base):
-    """E(Pi) - E(Cj) = a[i, j] sur les arêtes de la base, avec E(P1) = 0."""
-    n = a.shape[0]
-    e = [0] * len(base)
-    for s, pere in parcours(base, 0).items():
-        if pere is None:
-            continue
-        if s >= n:  # client découvert depuis un fournisseur
-            e[s] = e[pere] - int(a[pere, s - n])
-        else:       # fournisseur découvert depuis un client
-            e[s] = e[pere] + int(a[s, pere - n])
-    return np.array(e[:n], dtype=np.int64), np.array(e[n:], dtype=np.int64)
-
-
-def arete_ameliorante(a, u, v, bland):
-    """Coût marginal le plus négatif (ou le premier négatif si bland)."""
-    meilleur, case = 0, None
-    for debut in range(0, a.shape[0], BLOC):
-        marg = a[debut:debut + BLOC] - u[debut:debut + BLOC, None] + v
-        if bland:
-            negatifs = np.flatnonzero(marg < 0)
-            if negatifs.size:
-                i, j = divmod(int(negatifs[0]), a.shape[1])
-                return (debut + i, j), int(marg[i, j])
-        else:
-            k = int(marg.argmin())
-            i, j = divmod(k, a.shape[1])
-            if marg[i, j] < meilleur:
-                meilleur, case = int(marg[i, j]), (debut + i, j)
-    return case, meilleur
-
-
-# ---------------------------------------------------------------- Algorithme
-def marche_pied(couts, provisions, commandes, proposition, verbose=False):
-    a = np.asarray(couts)
-    b = np.array(proposition, dtype=np.int64)  # copie
-    p = np.asarray(provisions, dtype=np.int64)
-    c = np.asarray(commandes, dtype=np.int64)
-    n, m = a.shape
-    if (b.shape != (n, m) or (b < 0).any()
-            or not np.array_equal(b.sum(axis=1), p)
-            or not np.array_equal(b.sum(axis=0), c)):
-        raise ValueError("Proposition initiale incompatible avec les contraintes")
-
-    base = [set() for _ in range(n + m)]
-    for i, j in zip(*(x.tolist() for x in np.nonzero(b))):
-        base[i].add(n + j)
-        base[n + j].add(i)
-
-    iteration, degeneres = 0, 0
     while True:
+
         iteration += 1
-        if verbose:
-            print(f"\n{'=' * 20} Itération {iteration} {'=' * 20}")
-            afficher_proposition(b, base, p, c)
-            print(f"Coût total : {cout_total(a, b)}")
-            aretes = sum(len(x) for x in base) // 2
-            degeneree = len(composantes(base)) > 1 or aretes != n + m - 1
-            print(f"Arêtes : {aretes}, attendu : {n + m - 1} -> "
-                  + ("dégénérée" if degeneree else "non dégénérée"))
 
-        rendre_arbre(a, b, base, p, c, verbose)
-        u, v = potentiels(a, base)
-        # Règle de Bland après trop de pivots dégénérés : évite de boucler
-        bland = degeneres > n + m
-        case, valeur = arete_ameliorante(a, u, v, bland)
+        # ------------------------------------------
+        # Étape 1 : Affichage de la proposition
+        # ------------------------------------------
 
         if verbose:
-            print("\nPotentiels : " + ", ".join(
-                f"E({nom(s, n)}) = {x}" for s, x in enumerate(u.tolist() + v.tolist())))
-            potentiel = u[:, None] - v
-            afficher_table("Coûts potentiels", potentiel.tolist())
-            afficher_table("Coûts marginaux", (a - potentiel).tolist())
 
-        if case is None:
-            break
+            print(f"\n===== ITERATION {iteration} =====")
 
-        i, j = case
-        # Chemin dans l'arbre de Cj vers Pi : avec (Pi, Cj), il forme le cycle
-        parent = parcours(base, n + j)
-        chemin = [i]
-        while parent[chemin[-1]] is not None:
-            chemin.append(parent[chemin[-1]])
-        cycle = [i] + chemin[::-1][:-1]
+            afficher_proposition(B, P, C, base)
+
+            print("Cout total :", cout_total(A, B))
+
+            print("\nVerification du graphe :")
+
+        # ------------------------------------------
+        # Étape 2 : Correction du graphe
+        # ------------------------------------------
+
+        ancienne_base = set(base) if verbose else None
+
+        B, base = corriger_base(
+            A, B, base, verbose
+        )
+
         if verbose:
-            print(f"\nArête améliorante : {arete(i, j)}, coût marginal {valeur}")
-            print("Cycle formé : " + " - ".join(nom(s, n) for s in cycle + cycle[:1]))
-        base[i].add(n + j)
-        base[n + j].add(i)
-        delta = maximiser(b, base, cases_du_cycle(cycle, n), verbose)
-        degeneres = degeneres + 1 if delta == 0 else 0
 
-    if verbose:
-        print("\nTous les coûts marginaux sont positifs ou nuls : proposition optimale")
-        afficher_proposition(b, base, p, c)
-        print(f"Coût total optimal : {cout_total(a, b)}")
-    return b
+            print("Nombre d'aretes :", len(base))
+            print("Nombre attendu :", n + m - 1)
 
+            if base != ancienne_base:
 
-# Exemple de l'énoncé (figure 1.1), à partir de Nord-Ouest
-if __name__ == "__main__":
-    marche_pied(
-        [[30, 20, 20], [10, 50, 20], [50, 40, 30], [30, 20, 30]],
-        [450, 250, 250, 450],
-        [500, 600, 300],
-        [[450, 0, 0], [50, 200, 0], [0, 250, 0], [0, 150, 300]],
-        verbose=True,
-    )
+                afficher_proposition(B, P, C, base)
+
+                print(
+                    "Cout apres correction :",
+                    cout_total(A, B)
+                )
+
+        # Vérifier que la base possède la bonne taille
+        if len(base) != n + m - 1:
+
+            raise ValueError(
+                "La base ne forme pas un arbre."
+            )
+
+        # ------------------------------------------
+        # Étape 3 : Calcul des potentiels
+        # ------------------------------------------
+
+        u, v = calculer_potentiels(
+            A, base, verbose
+        )
+
+        # ------------------------------------------
+        # Étape 4 : Calcul des coûts potentiels
+        # ------------------------------------------
+
+        if verbose:
+
+            potentiels = couts_potentiels(u, v)
+
+            afficher_couts_potentiels(potentiels)
+
+        # ------------------------------------------
+        # Étape 5 : Calcul des coûts marginaux
+        # ------------------------------------------
+
+        marginaux = couts_marginaux(A, u, v)
+
+        if verbose:
+
+            afficher_couts_marginaux(marginaux)
+
+        # ------------------------------------------
+        # Étape 6 : Recherche d'une arête améliorante
+        # ------------------------------------------
+
+        arete = meilleure_arete(marginaux, base)
+
+        # Absence d'arête améliorante : optimum atteint
+        if arete is None:
+
+            if verbose:
+
+                print("\n================================")
+                print(" SOLUTION OPTIMALE ATTEINTE")
+                print("================================")
+
+                afficher_proposition(B, P, C, base)
+
+                print("Cout optimal :", cout_total(A, B))
+
+                print("Nombre d'iterations :", iteration)
+
+            return B, base
+
+        if verbose:
+
+            i, j = arete
+
+            print(
+                f"Meilleure arete ameliorante : "
+                f"P{i+1} - C{j+1}"
+            )
+
+            print("Cout marginal :", marginaux[i][j])
+
+        # Utiliser Bland après un pivot dégénéré
+        # pour éviter le cyclage algorithmique
+        if utiliser_bland:
+
+            arete = arete_bland(marginaux, base)
+
+            if verbose:
+
+                i, j = arete
+
+                print(
+                    f"Arete retenue par Bland : "
+                    f"P{i+1} - C{j+1}"
+                )
+
+        # ------------------------------------------
+        # Étape 7 : Ajout de l'arête améliorante
+        # ------------------------------------------
+
+        base.add(arete)
+
+        if verbose:
+
+            i, j = arete
+
+            print(f"Ajout de l'arete P{i+1} - C{j+1}")
+
+        # ------------------------------------------
+        # Étape 8 : Détection du cycle créé
+        # ------------------------------------------
+
+        cycle = detecter_cycle(base, n, m, verbose)
+
+        if cycle is None:
+
+            raise RuntimeError(
+                "Aucun cycle apres ajout de l'arete."
+            )
+
+        # ------------------------------------------
+        # Étape 9 : Maximisation sur le cycle
+        # ------------------------------------------
+
+        B, base, delta = maximiser_cycle(
+            A,
+            B,
+            base,
+            cycle,
+            arete_entrante=arete,
+            verbose=verbose
+        )
+
+        if delta == 0:
+
+            utiliser_bland = True
+
+            if verbose:
+
+                print(
+                    "Activation de la regle de Bland "
+                    "pour eviter le cyclage."
+                )
