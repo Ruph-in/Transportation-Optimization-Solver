@@ -1,156 +1,419 @@
-import argparse
+
 import csv
+import math
+import argparse
+
 from pathlib import Path
-import numpy as np
+from collections import defaultdict
+
 import matplotlib.pyplot as plt
+
+
+# ==================================================
+# Configuration
+# ==================================================
 
 RACINE = Path(__file__).resolve().parent
 
-SERIES = {
-    "theta_no": "Initialisation Nord-Ouest",
-    "theta_bh": "Initialisation Balas-Hammer",
-    "t_no": "Marche-pied après Nord-Ouest",
-    "t_bh": "Marche-pied après Balas-Hammer",
-    "total_no": "Temps total Nord-Ouest",
-    "total_bh": "Temps total Balas-Hammer",
-    "rapport": "Rapport NO / BH"
-}
+FICHIER_RESULTATS = (
+    RACINE / "resultats" / "mesures.csv"
+)
+
+DOSSIER_GRAPHIQUES = RACINE / "graphiques"
+
+GRANDEURS = [
+    ("theta_no", "Initialisation Nord-Ouest"),
+    ("theta_bh", "Initialisation Balas-Hammer"),
+    ("t_no", "Marche-pied apres Nord-Ouest"),
+    ("t_bh", "Marche-pied apres Balas-Hammer"),
+    ("total_no", "Temps total Nord-Ouest"),
+    ("total_bh", "Temps total Balas-Hammer")
+]
 
 
-# Création des graphiques
-def tracer(fichier):
+# ==================================================
+# 1. Lecture des résultats expérimentaux
+# ==================================================
 
-    # Lecture des résultats
-    with open(fichier, encoding="utf-8") as f:
-        lignes = list(csv.DictReader(f))
+def lire_resultats(chemin=FICHIER_RESULTATS):
 
-    if not lignes:
-        raise ValueError("Aucune mesure disponible")
+    resultats = []
 
-    dossier = RACINE / "graphiques"
-    dossier.mkdir(exist_ok=True)
+    with open(
+        chemin, "r", encoding="utf-8", newline=""
+    ) as fichier:
 
-    n = np.array([int(r["n"]) for r in lignes])
+        lecteur = csv.DictReader(fichier)
 
-    tailles = np.unique(n)
+        for ligne in lecteur:
 
-    # Sauvegarde des valeurs maximales
-    with (dossier / "maxima.csv").open(
-        "w", newline="", encoding="utf-8"
-    ) as f:
+            resultat = {
+                "n": int(ligne["n"]),
+                "essai": int(ligne["essai"])
+            }
 
-        writer = csv.writer(f)
+            for cle, titre in GRANDEURS:
 
-        writer.writerow([
-            "serie", "n", "nombre_essais", "maximum"
-        ])
+                resultat[cle] = float(ligne[cle])
 
-        # Création des sept graphiques
-        for cle, titre in SERIES.items():
-
-            y = np.array([
-                float(r[cle]) for r in lignes
-            ])
-
-            # Calcul du maximum pour chaque taille
-            maxima = [
-                np.nanmax(y[n == k])
-                for k in tailles
-            ]
-
-            for k, maximum in zip(tailles, maxima):
-
-                writer.writerow([
-                    cle,
-                    k,
-                    int(np.sum(n == k)),
-                    maximum
-                ])
-
-            # Création de la figure
-            fig, ax = plt.subplots(figsize=(8, 5))
-
-            # Nuage de points
-            ax.scatter(
-                n, y,
-                s=12,
-                alpha=0.35,
-                label="Mesures CPU"
+            resultat["rapport"] = (
+                float(ligne["rapport"])
+                if ligne["rapport"] else None
             )
 
-            # Courbe des maxima
-            ax.plot(
-                tailles,
-                maxima,
-                "o-",
-                label="Maximum observé"
+            resultats.append(resultat)
+
+    if not resultats:
+        raise ValueError("Aucune mesure disponible.")
+
+    return resultats
+
+
+# ==================================================
+# 2. Calcul des temps maximaux
+# ==================================================
+
+def calculer_maximums(resultats, grandeur):
+
+    groupes = defaultdict(list)
+
+    for resultat in resultats:
+
+        valeur = resultat[grandeur]
+
+        if valeur is not None:
+
+            groupes[resultat["n"]].append(valeur)
+
+    tailles = sorted(groupes)
+
+    maximums = [
+        max(groupes[n])
+        for n in tailles
+    ]
+
+    return tailles, maximums
+
+
+# ==================================================
+# 3. Estimation de l'exposant de complexité
+# ==================================================
+
+def estimer_exposant(tailles, temps):
+
+    # Recherche d'un modèle expérimental :
+    # T(n) = a * n^k
+    #
+    # log(T(n)) = log(a) + k * log(n)
+
+    points = [
+        (math.log(n), math.log(t))
+        for n, t in zip(tailles, temps)
+        if n > 0 and t > 0
+    ]
+
+    if len(points) < 2:
+        return None
+
+    x = [point[0] for point in points]
+    y = [point[1] for point in points]
+
+    moyenne_x = sum(x) / len(x)
+    moyenne_y = sum(y) / len(y)
+
+    numerateur = sum(
+        (xi - moyenne_x) * (yi - moyenne_y)
+        for xi, yi in zip(x, y)
+    )
+
+    denominateur = sum(
+        (xi - moyenne_x) ** 2
+        for xi in x
+    )
+
+    if denominateur == 0:
+        return None
+
+    return numerateur / denominateur
+
+
+# ==================================================
+# 4. Création des six nuages de points
+# ==================================================
+
+def tracer_nuages_points(resultats):
+
+    fig, axes = plt.subplots(
+        3, 2, figsize=(12, 12)
+    )
+
+    for axe, (cle, titre) in zip(
+        axes.flat, GRANDEURS
+    ):
+
+        x = [
+            resultat["n"]
+            for resultat in resultats
+        ]
+
+        y = [
+            resultat[cle]
+            for resultat in resultats
+        ]
+
+        axe.scatter(
+            x, y,
+            alpha=0.5,
+            s=12
+        )
+
+        axe.set_title(titre)
+
+        axe.set_xlabel("Taille n")
+
+        axe.set_ylabel("Temps CPU (s)")
+
+        axe.set_xscale("log")
+
+        if all(valeur > 0 for valeur in y):
+            axe.set_yscale("log")
+
+        axe.grid(True, alpha=0.25)
+
+    fig.suptitle(
+        "Nuages de points des temps d'execution",
+        fontsize=15
+    )
+
+    fig.tight_layout()
+
+    chemin = DOSSIER_GRAPHIQUES / "nuages_points.png"
+
+    fig.savefig(
+        chemin, dpi=250, bbox_inches="tight"
+    )
+
+    plt.close(fig)
+
+
+# ==================================================
+# 5. Tracé des enveloppes supérieures
+# ==================================================
+
+def tracer_enveloppes(resultats):
+
+    fig, axes = plt.subplots(
+        3, 2, figsize=(12, 12)
+    )
+
+    print("\n===== COMPLEXITES EXPERIMENTALES =====")
+
+    for axe, (cle, titre) in zip(
+        axes.flat, GRANDEURS
+    ):
+
+        tailles, maximums = calculer_maximums(
+            resultats, cle
+        )
+
+        exposant = estimer_exposant(
+            tailles, maximums
+        )
+
+        axe.plot(
+            tailles,
+            maximums,
+            marker="o",
+            label="Temps maximal observe"
+        )
+
+        if exposant is not None:
+
+            axe.set_title(
+                f"{titre}\nExposant estime : {exposant:.2f}"
             )
 
-            # Échelle logarithmique
-            ax.set_xscale("log")
-
-            if np.all(y[np.isfinite(y)] > 0):
-                ax.set_yscale("log")
-
-            # Comparaison Nord-Ouest / Balas-Hammer
-            if cle == "rapport":
-
-                ax.axhline(
-                    1,
-                    linestyle="--",
-                    label="Temps égaux"
-                )
-
-            ax.set(
-                xlabel="Taille n",
-                ylabel="Rapport sans unité"
-                if cle == "rapport"
-                else "Temps CPU (s)",
-                title=titre
+            print(
+                f"{titre} : k = {exposant:.3f}"
             )
 
-            ax.grid(alpha=0.2)
-            ax.legend()
+        else:
 
-            fig.tight_layout()
+            axe.set_title(titre)
 
-            # Sauvegarde du graphique
-            fig.savefig(
-                dossier / f"{cle}.png",
-                dpi=180
+            print(
+                f"{titre} : donnees insuffisantes"
             )
 
-            plt.close(fig)
+        axe.set_xlabel("Taille n")
+        axe.set_ylabel("Temps maximal (s)")
 
-            # Estimation de la complexité
-            if (
-                cle != "rapport"
-                and len(tailles) > 1
-                and np.all(np.array(maxima) > 0)
-            ):
+        axe.set_xscale("log")
 
-                pente = np.polyfit(
-                    np.log(tailles),
-                    np.log(maxima),
-                    1
-                )[0]
+        if all(t > 0 for t in maximums):
+            axe.set_yscale("log")
 
-                print(
-                    f"{cle} : exposant empirique "
-                    f"{pente:.2f}"
-                )
+        axe.grid(True, alpha=0.25)
+
+        axe.legend()
+
+    fig.suptitle(
+        "Enveloppes superieures experimentales",
+        fontsize=15
+    )
+
+    fig.tight_layout()
+
+    chemin = (
+        DOSSIER_GRAPHIQUES
+        / "enveloppes_superieures.png"
+    )
+
+    fig.savefig(
+        chemin, dpi=250, bbox_inches="tight"
+    )
+
+    plt.close(fig)
 
 
-# Programme principal
+# ==================================================
+# 6. Comparaison des deux méthodes
+# ==================================================
+
+def tracer_comparaison(resultats):
+
+    mesures = [
+        resultat
+        for resultat in resultats
+        if resultat["rapport"] is not None
+    ]
+
+    if not mesures:
+        raise ValueError("Aucun rapport calculable.")
+
+    x = [
+        resultat["n"]
+        for resultat in mesures
+    ]
+
+    y = [
+        resultat["rapport"]
+        for resultat in mesures
+    ]
+
+    tailles, maximums = calculer_maximums(
+        mesures, "rapport"
+    )
+
+    fig, axe = plt.subplots(figsize=(10, 6))
+
+    # Nuage de points des rapports
+    axe.scatter(
+        x, y,
+        alpha=0.4,
+        s=15,
+        label="Rapports mesures"
+    )
+
+    # Rapport maximal pour chaque taille
+    axe.plot(
+        tailles,
+        maximums,
+        marker="o",
+        label="Rapport maximal"
+    )
+
+    # Seuil d'égalité des deux méthodes
+    axe.axhline(
+        y=1,
+        linestyle="--",
+        label="Temps identiques"
+    )
+
+    axe.set_xscale("log")
+
+    axe.set_xlabel("Taille n")
+
+    axe.set_ylabel(
+        "(theta_NO + t_NO) / (theta_BH + t_BH)"
+    )
+
+    axe.set_title(
+        "Comparaison des performances globales"
+    )
+
+    axe.legend()
+
+    axe.grid(True, alpha=0.25)
+
+    fig.tight_layout()
+
+    chemin = DOSSIER_GRAPHIQUES / "comparaison.png"
+
+    fig.savefig(
+        chemin, dpi=250, bbox_inches="tight"
+    )
+
+    plt.close(fig)
+
+
+# ==================================================
+# 7. Génération de tous les graphiques
+# ==================================================
+
+def generer_graphiques(chemin=FICHIER_RESULTATS):
+
+    DOSSIER_GRAPHIQUES.mkdir(
+        parents=True,
+        exist_ok=True
+    )
+
+    resultats = lire_resultats(chemin)
+
+    # Vérification du nombre d'essais disponibles
+    compteurs = defaultdict(set)
+
+    for resultat in resultats:
+
+        compteurs[resultat["n"]].add(
+            resultat["essai"]
+        )
+
+    print("\n===== REALISATIONS DISPONIBLES =====")
+
+    for n in sorted(compteurs):
+
+        nombre = len(compteurs[n])
+
+        print(f"n = {n} : {nombre} essais")
+
+        if nombre < 100:
+
+            print(
+                "Attention : echantillon incomplet."
+            )
+
+    tracer_nuages_points(resultats)
+
+    tracer_enveloppes(resultats)
+
+    tracer_comparaison(resultats)
+
+    print("\nGraphiques enregistres dans :")
+
+    print(DOSSIER_GRAPHIQUES)
+
+
 if __name__ == "__main__":
 
     parser = argparse.ArgumentParser()
 
-    parser.add_argument("--test", action="store_true")
+    parser.add_argument(
+        "--fichier",
+        type=Path,
+        default=FICHIER_RESULTATS
+    )
 
     args = parser.parse_args()
 
-    tracer(
-        RACINE / "resultats" /
-        ("test.csv" if args.test else "mesures.csv")
-    )
+    generer_graphiques(args.fichier)
