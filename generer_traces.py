@@ -108,8 +108,8 @@ if __name__ == "__main__":
         description="Generation des 48 traces d'execution"
     )
 
-    parser.add_argument("groupe", type=int)
-    parser.add_argument("equipe", type=int)
+    parser.add_argument("groupe", type=int, nargs="?", default=3)
+    parser.add_argument("equipe", type=int, nargs="?", default=2)
 
     args = parser.parse_args()
 
