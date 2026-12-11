@@ -986,13 +986,6 @@ development modules.
 - [x] Complexity estimation module.
 - [x] Performance visualization module.
 
-### Remaining Deliverables
-
-- [ ] Generate and verify all 48 execution traces.
-- [ ] Complete computational performance experiments.
-- [ ] Generate experimental performance charts.
-- [ ] Finalize the four-page complexity report.
-- [ ] Finalize the oral presentation slides.
 
 ---
 
@@ -1009,8 +1002,6 @@ development modules.
 | Programming language | Python |
 | Submission deadline | December 12, 2026 |
 | Complexity report | Maximum 4 pages |
-| Oral presentation | 10 minutes |
-| Individual questions | 20 minutes |
 
 ---
 
