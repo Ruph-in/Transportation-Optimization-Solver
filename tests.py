@@ -5,7 +5,7 @@ from utilitaires import (
     verifier_proposition
 )
 
-from graphe_BFS import (
+from graphe import (
     detecter_cycle,
     est_connexe
 )
