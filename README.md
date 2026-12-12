@@ -1,1047 +1,251 @@
-
 <div align="center">
 
-# Transportation Optimization Solver
+# 🚚 Transportation Optimization Solver
 
-### Operations Research · Mathematical Optimization · Graph Theory
+### Operations Research · Graph Theory · Mathematical Optimization
+
+**Find the best transportation plan while reducing costs.**
 
 ![Python](https://img.shields.io/badge/Python-3.x-3776AB?style=for-the-badge&logo=python&logoColor=white)
-![EFREI](https://img.shields.io/badge/School-EFREI_Paris-003366?style=for-the-badge)
-![Semester](https://img.shields.io/badge/Semester-S5-orange?style=for-the-badge)
-![Academic Year](https://img.shields.io/badge/Academic_Year-2026--2027-blue?style=for-the-badge)
+![Streamlit](https://img.shields.io/badge/Streamlit-Dashboard-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)
+![Tests](https://img.shields.io/badge/Tests-24%2F24_Passed-2EA44F?style=for-the-badge)
 
-![Tests](https://img.shields.io/badge/Integration_Tests-24%2F24_Passed-brightgreen?style=for-the-badge)
-![Resolutions](https://img.shields.io/badge/Validated_Resolutions-48%2F48-brightgreen?style=for-the-badge)
-![Team](https://img.shields.io/badge/Team-6_Members-purple?style=for-the-badge)
-![Matplotlib](https://img.shields.io/badge/Visualization-Matplotlib-11557C?style=for-the-badge)
+![EFREI Paris](https://img.shields.io/badge/EFREI_Paris-2026--2027-003366?style=flat-square)
+![Semester](https://img.shields.io/badge/Semester-S5-555555?style=flat-square)
+![Team](https://img.shields.io/badge/Team-6_Students-7C3AED?style=flat-square)
 
-*A Python-based solver for balanced transportation problems,
-combining mathematical optimization, graph algorithms
-and computational performance analysis.*
+[Overview](#overview) · [Algorithms](#algorithms) · [Visual Interface](#visual-interface) · [Getting Started](#getting-started) · [Results](#results) · [Project Structure](#project-structure)
 
 </div>
 
 ---
 
-## 📑 Table of Contents
+## Overview
 
-- [Project Overview](#-project-overview)
-- [Key Features](#-key-features)
-- [Mathematical Model](#-mathematical-model)
-- [Algorithms](#-algorithms)
-- [Project Workflow](#-project-workflow)
-- [Project Structure](#-project-structure)
-- [Getting Started](#-getting-started)
-- [Testing and Validation](#-testing-and-validation)
-- [Optimization Results](#-optimization-results)
-- [Execution Traces](#-execution-traces)
-- [Computational Complexity](#-computational-complexity)
-- [Technologies and Tools](#-technologies-and-tools)
-- [Team Organization](#-team-organization)
-- [Project Status](#-project-status)
-- [Academic Information](#-academic-information)
+This project was developed by six engineering students at **EFREI Paris** as part of the Operations Research course during the 2026–2027 academic year.
 
----
+The goal is to find the best way to transport goods from several suppliers to several customers while meeting all supply and demand requirements at the lowest possible cost.
 
-## 📌 Project Overview
+Our program solves **balanced transportation problems**, where total supply equals total demand. It builds an initial transportation plan, checks its graph structure and improves the plan until an optimal solution is found.
 
-This project was developed as part of the Operations Research
-course at EFREI Paris during the 2026–2027 academic year.
+The project includes a command-line program, an interactive graphical interface, automated tests and a study of algorithm performance.
 
-Its main objective is to solve balanced transportation problems
-by determining the optimal distribution of goods between suppliers
-and customers while minimizing total transportation costs and
-satisfying supply and demand constraints.
+## Mathematical Model
 
-The solver combines two initialization strategies, graph-based
-analysis and an iterative optimization algorithm based on the
-stepping-stone method with potentials.
+For a problem with $n$ suppliers and $m$ customers:
 
-A dedicated experimental framework evaluates the computational
-performance of both initialization strategies on randomly
-generated transportation problems.
+| Symbol | Meaning |
+| :---: | --- |
+| $A$ | Unit transportation costs |
+| $B$ | Quantities transported |
+| $P$ | Available supply for each supplier |
+| $C$ | Required demand for each customer |
 
-The implementation is modular and designed to provide detailed,
-readable execution traces for educational and analytical purposes.
-
----
-
-## ✨ Key Features
-
-- Reading and validation of transportation problem files.
-- Automatic verification of supply and demand balance.
-- Northwest Corner initialization method.
-- Balas-Hammer initialization method.
-- Penalty calculation and deterministic edge selection.
-- Bipartite graph representation.
-- Breadth-First Search (BFS).
-- Cycle detection and reconstruction.
-- Connected component identification.
-- Graph completion using zero-quantity basic edges.
-- Transportation adjustment along cycles.
-- Stepping-stone optimization with potentials.
-- Reduced cost calculation and optimality verification.
-- Degenerate pivot management using Bland's rule.
-- Automatically aligned console tables.
-- Interactive command-line interface.
-- Automated integration tests.
-- Automated execution trace generation.
-- Random balanced transportation problem generation.
-- CPU execution time measurements.
-- CSV-based experimental data storage.
-- Resumable complexity experiments.
-- Performance visualization using Matplotlib.
-
----
-
-## 🧮 Mathematical Model
-
-Let:
-
-| Symbol | Description |
-|--------|-------------|
-| n | Number of suppliers |
-| m | Number of customers |
-| A | Unit transportation cost matrix |
-| B | Transportation quantity matrix |
-| P | Supply vector |
-| C | Demand vector |
-
-### Objective Function
-
-The goal is to minimize the total transportation cost:
+The objective is to minimize the total transportation cost:
 
 $$
 \min Z = \sum_{i=1}^{n}\sum_{j=1}^{m} a_{ij}b_{ij}
 $$
 
-### Supply Constraints
+The solution must respect the supply and demand constraints, with no negative transportation quantities:
 
 $$
-\sum_{j=1}^{m} b_{ij} = P_i
-\qquad \forall i \in \{1,\ldots,n\}
+\sum_{j=1}^{m} b_{ij}=P_i,\qquad
+\sum_{i=1}^{n} b_{ij}=C_j,\qquad b_{ij}\geq 0
 $$
 
-### Demand Constraints
+## Algorithms
 
-$$
-\sum_{i=1}^{n} b_{ij} = C_j
-\qquad \forall j \in \{1,\ldots,m\}
-$$
+### 01 · Northwest Corner
 
-### Non-negativity Constraints
+This method creates a feasible starting plan by allocating goods from the top-left corner of the transportation matrix. At each step, it ships as much as possible and moves to the next available supplier or customer.
 
-$$
-b_{ij} \geq 0
-$$
+It is simple and fast, but does not consider transportation costs. The initial plan may therefore need many improvements.
 
-### Balanced Transportation Condition
+### 02 · Balas-Hammer
 
-The project focuses exclusively on balanced problems:
+This method considers costs from the beginning. It calculates a penalty for each available row and column using the difference between its two lowest costs. It then selects a row or column with the highest penalty and allocates goods to a low-cost route.
 
-$$
-\sum_{i=1}^{n} P_i = \sum_{j=1}^{m} C_j
-$$
+Although initialization takes more time, it can produce a better starting plan and reduce the work required during optimization.
 
----
+### 03 · Graph Theory and BFS
 
-## ⚙️ Algorithms
+The transportation plan is represented as a bipartite graph. Suppliers and customers are vertices, and basic transportation routes are edges.
 
-### 1. Northwest Corner Method
+Our Breadth-First Search (BFS) implementation detects and reconstructs cycles, identifies connected components and checks whether the graph is connected. Cycles can be removed by adjusting quantities, and zero-quantity basic edges are added when needed to obtain a tree with $n+m-1$ edges.
 
-The Northwest Corner method generates an initial feasible
-transportation solution by allocating quantities starting
-from the upper-left corner of the transportation matrix.
+### 04 · Stepping-Stone Method with Potentials
 
-At each iteration, the allocated quantity is:
+This method improves the initial plan. It calculates supplier and customer potentials, then uses reduced costs to find routes that may lower the total cost.
 
-$$
-b_{ij} = \min(P_i^{remaining}, C_j^{remaining})
-$$
+The algorithm adds an improving edge, adjusts quantities along the resulting cycle and updates the basis. Degenerate pivots are handled using Bland's rule. The process stops when all reduced costs are non-negative for non-basic routes.
 
-The method is simple and computationally efficient, but
-does not consider transportation costs during initialization.
-
-**Implementation:** `initialisation.py`
-
-### 2. Balas-Hammer Method
-
-The Balas-Hammer method generates a cost-oriented initial
-transportation solution by calculating penalties for each
-available row and column.
-
-A penalty corresponds to the difference between the two
-lowest available transportation costs:
-
-$$
-\Delta = c_{second\ minimum} - c_{minimum}
-$$
-
-The algorithm selects a row or column with the highest
-penalty and allocates the maximum feasible quantity to
-its least expensive available edge.
-
-When several candidates have the same penalty, the
-implementation prioritizes:
-
-1. The lowest unit transportation cost.
-2. The highest transportable quantity.
-3. The smallest matrix indices.
-
-This deterministic selection strategy improves reproducibility.
-
-**Implementation:** `initialisation.py`
-
-### 3. Graph Theory and Breadth-First Search
-
-A transportation solution is represented as an undirected
-bipartite graph:
-
-$$
-G = (V,E)
-$$
-
-Where:
-
-- Supplier vertices represent available resources.
-- Customer vertices represent transportation demands.
-- Basic edges represent the transportation basis.
-
-The graph module implements:
-
-- Adjacency list construction.
-- Breadth-First Search using a FIFO queue.
-- Parent tracking.
-- Cycle detection and reconstruction.
-- Connected component identification.
-- Connectivity verification.
-- Graph completion without introducing cycles.
-
-A transportation basis must form a spanning tree containing:
-
-$$
-|E| = n+m-1
-$$
-
-Zero-quantity basic edges are stored separately from
-non-basic cells to preserve the structure of the basis.
-
-Disconnected acyclic graphs are completed by adding
-eligible edges in increasing order of transportation cost.
-
-**Implementation:** `graphe.py`
-
-### 4. Stepping-Stone Method with Potentials
-
-The stepping-stone method iteratively improves an initial
-feasible transportation solution.
-
-The algorithm first ensures that the transportation basis
-forms a connected and acyclic graph.
-
-For every basic edge, the supplier and customer potentials
-satisfy:
-
-$$
-u_i + v_j = a_{ij}
-$$
-
-One potential is initialized arbitrarily:
-
-$$
-u_1 = 0
-$$
-
-The remaining potentials are calculated through graph traversal.
-
-#### Potential Costs
-
-$$
-p_{ij} = u_i + v_j
-$$
-
-#### Reduced Costs
-
-$$
-r_{ij} = a_{ij} - u_i - v_j
-$$
-
-A negative reduced cost indicates an improving non-basic edge.
-
-The selected edge is introduced into the basis, creating
-a unique cycle. Transportation quantities are adjusted
-by alternating positive and negative signs along this cycle.
-
-The maximum feasible adjustment is:
-
-$$
-\delta = \min_{(i,j)\in E^{-}} b_{ij}
-$$
-
-The process continues until every non-basic reduced cost
-is non-negative:
-
-$$
-r_{ij} \geq 0
-$$
-
-At this stage, the feasible transportation solution is optimal.
-
-#### Degenerate Pivot Management
-
-When:
-
-$$
-\delta = 0
-$$
-
-The algorithm activates Bland's rule to prevent cycling
-between degenerate bases.
-
-This allows the basis to change without modifying the
-transportation quantities or increasing the objective value.
-
-**Implementation:** `marche_pied.py`
-
----
-
-## 🔄 Project Workflow
+### How the solver works
 
 ```mermaid
 flowchart TD
-    A["Read transportation problem"] --> B["Validate supply and demand"]
-    B --> C{"Initialization method"}
-
-    C --> D["Northwest Corner"]
-    C --> E["Balas-Hammer"]
-
-    D --> F["Initial transportation solution"]
-    E --> F
-
-    F --> G["Construct bipartite graph"]
-
-    G --> H{"Cycle detected?"}
-    H -- Yes --> I["Adjust quantities and remove cycle edges"]
-    I --> H
-
-    H -- No --> J{"Connected graph?"}
-    J -- No --> K["Add zero-quantity basic edges"]
-    K --> L["Spanning tree"]
-    J -- Yes --> L
-
-    L --> M["Calculate vertex potentials"]
-    M --> N["Calculate reduced costs"]
-    N --> O{"Negative reduced cost?"}
-
-    O -- No --> P["Optimal transportation solution"]
-    O -- Yes --> Q["Select improving edge"]
-
-    Q --> R["Create and detect cycle"]
-    R --> S["Calculate delta"]
-    S --> T["Update transportation quantities"]
-    T --> U["Remove leaving edge"]
-
-    U --> V{"Degenerate pivot?"}
-    V -- Yes --> W["Activate Bland's rule"]
-    W --> G
-    V -- No --> G
-
-    P --> X["Display minimum transportation cost"]
+    A[Load and validate data] --> B{Initialization method}
+    B --> C[Northwest Corner]
+    B --> D[Balas-Hammer]
+    C --> E[Check and repair the graph]
+    D --> E
+    E --> F[Calculate potentials and reduced costs]
+    F --> G{Optimal solution?}
+    G -- No --> H[Add improving edge and adjust cycle]
+    H --> E
+    G -- Yes --> I[Optimal plan and minimum cost]
+    classDef result fill:#DCFCE7,stroke:#15803D,color:#14532D
+    class I result
 ```
 
 ---
 
-## 📂 Project Structure
+## Visual Interface
+
+The Streamlit dashboard provides a visual way to explore the same algorithms as the command-line program. It is designed to make the transportation problem easier to understand, without changing the optimization logic.
+
+| View | Description |
+| --- | --- |
+| 🏠 **Home** | Select a problem and explore its cost matrix, supply and demand. |
+| **Solution** | Compare initial and optimal plans, matrix heatmaps, costs and savings. |
+| **Graphs & BFS** | Explore bipartite graphs, connected components and basic edges. |
+| **Complexity** | View execution times, experimental results and performance charts. |
+| **Traces** | Read and download detailed execution logs. |
+
+The graphs show positive transportation quantities with solid edges and zero-quantity basic edges with dashed edges. NetworkX is used only for drawing graphs; the BFS and optimization algorithms are implemented in our own Python modules.
+
+## Getting Started
+
+The project is designed to be opened and executed directly in **PyCharm**.
+
+Open the project folder in PyCharm, select a Python 3 interpreter and make sure the required packages are available. For the graphical interface and charts, the packages are Streamlit, Matplotlib, NetworkX, Pandas and NumPy. They can be installed from PyCharm's **Python Interpreter** settings.
+
+### Run the main program
+
+1. Open `main.py` in PyCharm.
+2. Right-click the file and select **Run 'main'**, or use the green Run button.
+3. Choose one of the 24 transportation problems and select Northwest Corner or Balas-Hammer.
+4. Explore the calculations and the optimal transportation plan in the Run window.
+
+### Run the graphical interface
+
+Create a Python run configuration in PyCharm under **Run → Edit Configurations**. Set it up as follows:
+
+| Configuration field | Value |
+| --- | --- |
+| Name | Transportation Dashboard |
+| Run target | Module name |
+| Module name | `streamlit` |
+| Parameters | `run app.py` |
+| Working directory | Project root folder |
+| Python interpreter | Project interpreter |
+
+Save the configuration and select **Transportation Dashboard** from the Run menu. The application opens in your browser at [localhost:8501](http://localhost:8501). Select a problem and method, then click **Résoudre le problème**.
+
+### Other Python files
+
+The following scripts can also be run directly from PyCharm:
+
+| File | Purpose |
+| --- | --- |
+| `tests.py` | Check all 24 problems with both initialization methods. |
+| `generer_traces.py` | Generate the 48 execution traces. Set the group and team numbers in the run configuration if needed. |
+| `complexite.py` | Run performance experiments. Smaller sizes and trial counts can be selected in the run configuration. |
+| `graphiques.py` | Generate performance charts from existing measurements. |
+
+## Results
+
+### Validation
+
+| Problems passed | Validated solver runs | Failed tests |
+| :---: | :---: | :---: |
+| **24 / 24** | **48 / 48** | **0** |
+
+Both initialization methods reached the same optimal cost for every supplied problem. The tests verify supply and demand constraints, graph connectivity, non-negative reduced costs and equality of the primal and dual objective values.
+
+For example, on **Problem 1**, Northwest Corner gives an initial cost of 8,000. The stepping-stone method reduces it to 3,000, saving **62.5%**.
+
+### Performance Analysis
+
+We measured CPU execution times for both initialization methods and the optimization process, using the same random problems for a fair comparison.
+
+Our documented experiment includes **300 random problems and 600 solver runs**, with 100 trials for each of the following sizes:
+
+| Matrix size | Northwest Corner + optimization | Balas-Hammer + optimization | Speed ratio (NO/BH) |
+| :---: | ---: | ---: | ---: |
+| 10 × 10 | 0.001514 s | 0.000615 s | 2.46× |
+| 40 × 40 | 0.289939 s | 0.024917 s | 11.64× |
+| 100 × 100 | 14.445158 s | 0.476870 s | 30.29× |
+
+*Values are mean CPU times. The speed ratio is the ratio of the two mean times.*
+
+Northwest Corner is faster during initialization, but Balas-Hammer was faster overall on the measured instances. At size 100, it reduced the mean total execution time by approximately **96.7%**.
+
+The required larger sizes (400, 1,000, 4,000 and 10,000) were not completed in this experiment because of the high computation time. The results describe the measured sizes, not a proof of worst-case complexity.
+
+The benchmark saves its results in `resultats/mesures.csv`. The chart script creates six scatter plots, six curves of maximum observed times and a comparison of the two methods.
+
+<details>
+<summary><strong>View the performance comparison chart</strong></summary>
+
+<br>
+
+![Performance comparison between Northwest Corner and Balas-Hammer](graphiques/comparaison.png)
+
+*Values above 1 indicate that Balas-Hammer is faster overall. The line connects the maximum measured ratios for each size.*
+
+</details>
+
+### Execution Traces
+
+The 48 text traces record the full resolution of the 24 supplied problems using both initialization methods. They include the initial plans, graph checks, potentials, reduced costs, cycle adjustments and final optimal costs.
+
+---
+
+## Project Structure
 
 ```text
-transportation-optimization/
-│
-├── utilitaires.py
-├── initialisation.py
-├── graphe.py
-├── marche_pied.py
-├── main.py
-├── tests.py
-├── generer_traces.py
-├── complexite.py
-├── graphiques.py
-│
-├── problemes/
-│   ├── probleme1.txt
-│   ├── probleme2.txt
-│   ├── ...
-│   └── probleme24.txt
-│
-├── traces/
-│   └── 48 execution trace files
-│
-├── resultats/
-│   └── mesures.csv
-│
-├── graphiques/
-│   ├── nuages_points.png
-│   ├── enveloppes_superieures.png
-│   └── comparaison.png
-│
-├── rapport.pdf
-├── presentation.pptx
+.
+├── app.py               # Streamlit graphical interface
+├── visualisation.py     # Graphs and matrix heatmaps
+├── main.py              # Main program and interactive CLI
+├── utilitaires.py       # Data loading, validation and display
+├── initialisation.py    # Northwest Corner and Balas-Hammer
+├── graphe.py            # BFS, cycles and connectivity
+├── marche_pied.py       # Stepping-stone optimization
+├── tests.py             # Integration and optimality tests
+├── generer_traces.py    # Execution trace generation
+├── complexite.py        # Random problems and CPU measurements
+├── graphiques.py        # Performance chart generation
+├── problemes/           # 24 transportation problem files
+├── traces/              # Execution traces
+├── resultats/           # Experimental measurements
+├── graphiques/          # Complexity charts
 └── README.md
 ```
 
-### Module Responsibilities
-
-| Module | Responsibility |
-|--------|----------------|
-| `utilitaires.py` | Data loading, validation, matrix formatting and cost calculation |
-| `initialisation.py` | Northwest Corner and Balas-Hammer algorithms |
-| `graphe.py` | Graph construction, BFS, cycles and connectivity |
-| `marche_pied.py` | Potentials, reduced costs and transportation optimization |
-| `main.py` | Interactive interface and program orchestration |
-| `tests.py` | Automated integration and optimality tests |
-| `generer_traces.py` | Execution trace generation |
-| `complexite.py` | Random problem generation and CPU benchmarking |
-| `graphiques.py` | Experimental data analysis and visualization |
-
-The output directories and their contents are generated
-during execution.
-
----
-
-## 🚀 Getting Started
-
-### Prerequisites
-
-- Python 3
-- Matplotlib for performance visualization
-
-The transportation solver itself uses only the Python
-standard library.
-
-### Install Dependencies
-
-```bash
-python --version
-python -m pip install matplotlib
-```
-
-### Run the Transportation Solver
-
-```bash
-python main.py
-```
-
-The interactive menu allows users to:
-
-1. Select one of the 24 transportation problems.
-2. Choose Northwest Corner or Balas-Hammer.
-3. Display the initial transportation solution.
-4. Execute the stepping-stone optimization.
-5. Inspect intermediate matrices and graph operations.
-6. Obtain the optimal transportation plan.
-7. Display the initial cost, optimal cost and savings.
-
-### Input File Format
-
-Each transportation problem is stored in a text file
-using the following structure:
-
-```text
-n m
-a11 a12 ... a1m P1
-a21 a22 ... a2m P2
-...
-an1 an2 ... anm Pn
-C1  C2  ... Cm
-```
-
-For example, `problemes/probleme1.txt`:
-
-```text
-2 2
-30 20 100
-10 50 100
-100 100
-```
-
-### Programmatic Usage
-
-The solver can also be used directly from another Python script.
-
-```python
-from utilitaires import charger_probleme, cout_total
-from initialisation import nord_ouest
-from marche_pied import marche_pied
-
-A, P, C = charger_probleme(1)
-
-B, base = nord_ouest(A, P, C, verbose=False)
-
-B, base = marche_pied(A, B, base, verbose=False)
-
-print("Optimal transportation cost:", cout_total(A, B))
-```
-
-Expected output:
-
-```text
-Optimal transportation cost: 3000
-```
-
----
-
-## 🧪 Testing and Validation
-
-The project has successfully passed integration tests
-on all 24 transportation problems provided in the
-academic project guidelines.
-
-Each problem was solved using both initialization methods,
-resulting in 48 validated optimization runs.
-
-### Test Results
-
-| Metric | Result |
-|--------|-------:|
-| Transportation problems | 24 |
-| Initialization methods | 2 |
-| Validated resolutions | 48/48 |
-| Passed integration tests | 24/24 |
-| Failed integration tests | 0 |
-| Success rate | 100% |
-
-### Run the Complete Test Suite
-
-```bash
-python tests.py
-```
-
-### Validation Criteria
-
-The automated test suite verifies:
-
-- Supply constraints.
-- Demand constraints.
-- Non-negative transportation quantities.
-- Absence of positive quantities outside the basis.
-- Correct number of basic edges.
-- Graph connectivity.
-- Graph acyclicity.
-- Consistency of vertex potentials.
-- Non-negative reduced costs at optimality.
-- Equality between primal and dual objective values.
-- Equality of optimal costs obtained by both methods.
-
-### Primal-Dual Optimality Verification
-
-The primal objective is:
-
-$$
-Z_P = \sum_{i=1}^{n}\sum_{j=1}^{m} a_{ij}b_{ij}
-$$
-
-The dual objective is:
-
-$$
-Z_D = \sum_{i=1}^{n} P_i u_i
-+ \sum_{j=1}^{m} C_j v_j
-$$
-
-The test suite verifies:
-
-$$
-Z_P = Z_D
-$$
-
-Together with primal and dual feasibility, this equality
-provides an optimality certificate for the computed solution.
-
-The successful tests validate the supplied problem instances,
-but do not constitute exhaustive testing of every possible input.
-
----
-
-## 📈 Optimization Results
-
-The following results were obtained during the successful
-execution of the complete integration test suite.
-
-| Problem | Northwest Corner + Optimization | Balas-Hammer + Optimization | Status |
-|:-------:|--------------------------------:|----------------------------:|:------:|
-| 01 | 3,000 | 3,000 | PASS |
-| 02 | 2,000 | 2,000 | PASS |
-| 03 | 33,000 | 33,000 | PASS |
-| 04 | 12,700 | 12,700 | PASS |
-| 05 | 425 | 425 | PASS |
-| 06 | 2,880 | 2,880 | PASS |
-| 07 | 16,000 | 16,000 | PASS |
-| 08 | 17,600 | 17,600 | PASS |
-| 09 | 5,700 | 5,700 | PASS |
-| 10 | 54,000 | 54,000 | PASS |
-| 11 | 279,150 | 279,150 | PASS |
-| 12 | 154,400 | 154,400 | PASS |
-| 13 | 2,410 | 2,410 | PASS |
-| 14 | 1,840 | 1,840 | PASS |
-| 15 | 760 | 760 | PASS |
-| 16 | 6,800 | 6,800 | PASS |
-| 17 | 2,400 | 2,400 | PASS |
-| 18 | 3,920 | 3,920 | PASS |
-| 19 | 9,999 | 9,999 | PASS |
-| 20 | 15,100 | 15,100 | PASS |
-| 21 | 1,800 | 1,800 | PASS |
-| 22 | 26,020 | 26,020 | PASS |
-| 23 | 9,900 | 9,900 | PASS |
-| 24 | 17,460 | 17,460 | PASS |
-
-Both initialization strategies reached the same optimal
-objective value for every tested problem.
-
-Different transportation plans may nevertheless achieve
-the same optimal cost.
-
-### Example: Problem 01
-
-For the first transportation problem, the Northwest Corner
-method generates an initial solution with a cost of 8,000.
-
-The optimization algorithm reduces this cost to 3,000.
-
-| Indicator | Value |
-|-----------|------:|
-| Initial transportation cost | 8,000 |
-| Optimal transportation cost | 3,000 |
-| Cost savings | 5,000 |
-| Cost reduction | 62.5% |
-
----
-
-## 📝 Execution Traces
-
-The project includes a script that automatically records
-the complete console output of each transportation resolution.
-
-Each trace contains:
-
-- The transportation cost matrix.
-- Initialization steps.
-- Balas-Hammer penalties.
-- Selected transportation edges.
-- Initial transportation quantities.
-- Cycle detection and reconstruction.
-- Connected component analysis.
-- Graph completion.
-- Vertex potentials.
-- Potential and reduced cost matrices.
-- Transportation adjustments along cycles.
-- Degenerate pivot management.
-- Optimal transportation solution.
-- Final transportation cost.
-
-### Generate All 48 Execution Traces
-
-```bash
-python generer_traces.py 3 2
-```
-
-Replace `3` and `2` with the actual group and team numbers.
-
-The generated files follow the naming convention
-specified in the project guidelines:
-
-```text
-traces/
-├── 3-2-trace1-no.txt
-├── 3-2-trace1-bh.txt
-├── 3-2-trace2-no.txt
-├── 3-2-trace2-bh.txt
-├── ...
-├── 3-2-trace24-no.txt
-└── 3-2-trace24-bh.txt
-```
-
-The traces are generated directly from program execution,
-rather than manually produced screenshots.
-
----
-
-## 📊 Computational Complexity
-
-The experimental framework compares the computational
-performance of both initialization methods and their
-impact on the optimization process.
-
-### Random Problem Generation
-
-For each matrix size n, a square cost matrix is generated
-using random integers between 1 and 100.
-
-A second random matrix is used to calculate supply and
-demand values through row and column summation.
-
-This guarantees that every generated transportation
-problem is balanced.
-
-A fixed random seed ensures reproducibility.
-
-### Experimental Protocol
-
-| Parameter | Value |
-|-----------|-------|
-| Matrix dimensions | n × n |
-| Matrix sizes | 10, 40, 100, 400, 1000, 4000, 10000 |
-| Target trials per size | 100 |
-| Target random problems | 700 |
-| Target optimization runs | 1400 |
-| Timing function | `process_time_ns()` |
-| Timing unit | Seconds |
-| Execution mode | Sequential |
-| Console output during measurements | Disabled |
-| Data storage | CSV |
-
-Both methods are evaluated on identical randomly
-generated instances to ensure a fair comparison.
-
-The initialization order alternates between trials
-to reduce systematic execution-order bias.
-
-### Performance Metrics
-
-| Metric | Description |
-|--------|-------------|
-| θNO | Northwest Corner initialization time |
-| θBH | Balas-Hammer initialization time |
-| tNO | Optimization time after Northwest Corner |
-| tBH | Optimization time after Balas-Hammer |
-| θNO + tNO | Total Northwest Corner resolution time |
-| θBH + tBH | Total Balas-Hammer resolution time |
-
-### Performance Ratio
-
-The relative performance of both methods is evaluated using:
-
-$$
-R(n) =
-\frac{\theta_{NO}(n)+t_{NO}(n)}
-{\theta_{BH}(n)+t_{BH}(n)}
-$$
-
-Interpretation:
-
-- R > 1: Balas-Hammer is faster overall.
-- R < 1: Northwest Corner is faster overall.
-- R = 1: Both strategies require the same execution time.
-
-### Theoretical Complexity
-
-For square transportation problems of size n,
-the current implementation has the following bounds
-when console output is disabled:
-
-| Operation | Time Complexity |
-|-----------|-----------------|
-| Random problem generation | O(n²) |
-| Transportation matrix initialization | O(n²) |
-| Northwest Corner allocations | O(n) |
-| Complete Northwest Corner implementation | O(n²) |
-| Balas-Hammer penalty calculation | O(n²) |
-| Complete Balas-Hammer implementation | O(n³) |
-| BFS on a transportation tree | O(n) |
-| Graph construction with sorted basic edges | O(n log n) |
-| Graph completion with sorted candidates | O(n² log n) |
-| Reduced cost calculation | O(n²) |
-| Improving edge selection | O(n²) |
-| Ordinary stepping-stone iteration | O(n²) |
-
-The total optimization complexity also depends on the
-number of iterations required to reach an optimal solution.
-
-These bounds describe the current implementation rather
-than every possible implementation of the algorithms.
-
-### Empirical Complexity Estimation
-
-The experimental analysis uses the maximum execution
-time observed for each tested matrix size.
-
-A logarithmic regression estimates the exponent k
-of a polynomial performance model:
-
-$$
-T(n) \approx an^k
-$$
-
-Therefore:
-
-$$
-\log T(n) \approx \log a + k\log n
-$$
-
-The estimated exponent describes the observed growth
-of execution times.
-
-Experimental maximums are not a formal mathematical
-proof of worst-case complexity.
-
-### Run a Preliminary Benchmark
-
-```bash
-python complexite.py --tailles 10 40 --essais 3 --sortie resultats/essai.csv
-```
-
-### Run the Main Benchmark
-
-```bash
-python complexite.py --tailles 10 40 100 --essais 100
-```
-
-Continue with larger instances:
-
-```bash
-python complexite.py --tailles 400 1000 --essais 100
-```
-
-Run the largest sizes if sufficient computational
-resources are available:
-
-```bash
-python complexite.py --tailles 4000 10000 --essais 100
-```
-
-Alternatively, run the complete experimental protocol:
-
-```bash
-python complexite.py
-```
-
-Each completed trial is automatically saved in:
-
-```text
-resultats/mesures.csv
-```
-
-Interrupted experiments can be resumed without repeating
-previously recorded trials.
-
-Measurements from different hardware configurations or
-different algorithm versions should not be combined
-into the same experimental dataset.
-
-### Generate Performance Charts
-
-```bash
-python graphiques.py
-```
-
-The visualization module generates:
-
-| File | Description |
-|------|-------------|
-| `nuages_points.png` | Six execution time scatter plots |
-| `enveloppes_superieures.png` | Six empirical upper envelopes and estimated exponents |
-| `comparaison.png` | Performance ratios and maximum observed ratios |
-
-### Experimental Limitations
-
-A 10,000 × 10,000 transportation matrix contains
-100 million cells.
-
-The largest experiments may therefore require substantial
-memory and CPU resources, particularly with the current
-dense matrix implementation.
-
-Incomplete experiments must be identified explicitly.
-Missing measurements must not be replaced with
-artificial performance data.
-
----
-
-## 🛠️ Technologies and Tools
+## Technologies & Team
 
 ![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)
+![PyCharm](https://img.shields.io/badge/PyCharm-222222?style=flat-square&logo=pycharm&logoColor=white)
 ![Matplotlib](https://img.shields.io/badge/Matplotlib-11557C?style=flat-square)
-![PyCharm](https://img.shields.io/badge/PyCharm-000000?style=flat-square&logo=pycharm&logoColor=white)
+![NetworkX](https://img.shields.io/badge/NetworkX-345995?style=flat-square)
+![Pandas](https://img.shields.io/badge/Pandas-150458?style=flat-square&logo=pandas&logoColor=white)
+![NumPy](https://img.shields.io/badge/NumPy-013243?style=flat-square&logo=numpy&logoColor=white)
 ![Git](https://img.shields.io/badge/Git-F05032?style=flat-square&logo=git&logoColor=white)
-![GitHub](https://img.shields.io/badge/GitHub-181717?style=flat-square&logo=github&logoColor=white)
-![Markdown](https://img.shields.io/badge/Markdown-000000?style=flat-square&logo=markdown&logoColor=white)
-![LaTeX](https://img.shields.io/badge/LaTeX-008080?style=flat-square&logo=latex&logoColor=white)
 
-### Python Libraries
+The project was organized into six main parts: data management, initialization, graph algorithms, transportation optimization, integration and testing, and complexity analysis. The graphical interface extends the original solver and brings these parts together.
 
-| Library | Usage |
-|---------|-------|
-| `collections` | FIFO queues and BFS |
-| `pathlib` | File and directory management |
-| `contextlib` | Console output redirection |
-| `random` | Random transportation problems |
-| `time` | CPU performance measurements |
-| `csv` | Experimental data storage |
-| `math` | Logarithmic complexity estimation |
-| `argparse` | Command-line arguments |
-| `platform` | Experimental environment information |
-| `matplotlib` | Performance visualization |
-
----
-
-## 👥 Team Organization
-
-The project is organized into six complementary
-development modules.
-
-### Member 01 — Data Management and Utilities
-
-- Transportation problem files.
-- Data parsing and validation.
-- Supply and demand balance verification.
-- Aligned matrix formatting.
-- Transportation cost calculation.
-
-**Files:** `utilitaires.py`, `problemes/`
-
-### Member 02 — Initialization Algorithms
-
-- Northwest Corner method.
-- Balas-Hammer method.
-- Penalty calculation.
-- Edge selection.
-- Initial transportation solutions.
-
-**File:** `initialisation.py`
-
-### Member 03 — Graph Theory and BFS
-
-- Bipartite graph construction.
-- Breadth-First Search.
-- Parent tracking.
-- Cycle detection and reconstruction.
-- Connected component identification.
-- Connectivity verification.
-- Graph completion.
-- Zero-quantity basic edge management.
-
-**File:** `graphe.py`
-
-### Member 04 — Transportation Optimization
-
-- Transportation adjustment along cycles.
-- Vertex potential calculation.
-- Potential and reduced costs.
-- Improving edge selection.
-- Degenerate pivot management.
-- Stepping-stone optimization.
-
-**File:** `marche_pied.py`
-
-### Member 05 — Integration and Testing
-
-- Interactive command-line interface.
-- Module integration.
-- Automated integration tests.
-- Optimality validation.
-- Execution trace generation.
-
-**Files:** `main.py`, `tests.py`, `generer_traces.py`, `traces/`
-
-### Member 06 — Computational Complexity
-
-- Random balanced problem generation.
-- CPU performance measurements.
-- Experimental data storage.
-- Empirical complexity estimation.
-- Performance comparison.
-- Chart generation.
-- Complexity analysis report.
-
-**Files:** `complexite.py`, `graphiques.py`,
-`resultats/`, `graphiques/`, `rapport.pdf`
-
----
-
-## ✅ Project Status
-
-### Implemented and Validated
-
-- [x] 24 transportation problem files.
-- [x] Data loading and validation.
-- [x] Transportation cost calculation.
-- [x] Aligned matrix display.
-- [x] Northwest Corner initialization.
-- [x] Balas-Hammer initialization.
-- [x] Graph construction and BFS.
-- [x] Cycle detection and reconstruction.
-- [x] Connectivity verification.
-- [x] Graph completion.
-- [x] Potential and reduced cost calculation.
-- [x] Stepping-stone optimization.
-- [x] Degenerate pivot management.
-- [x] Interactive command-line interface.
-- [x] Automated integration tests.
-- [x] Successful validation of all 24 problem instances.
-- [x] Successful validation of 48 optimization runs.
-
-### Implemented — Execution and Validation Pending
-
-- [x] Execution trace generation script.
-- [x] Random problem generation.
-- [x] CPU benchmarking framework.
-- [x] Resumable experimental data storage.
-- [x] Complexity estimation module.
-- [x] Performance visualization module.
-
-
----
-
-## 🎓 Academic Information
-
-| Information | Details |
-|-------------|---------|
-| Institution | EFREI Paris |
-| Department | Mathematics |
-| Course | Operations Research |
-| Semester | S5 |
-| Academic year | 2026–2027 |
-| Team size | 6 students |
-| Programming language | Python |
-| Submission deadline | December 12, 2026 |
-| Complexity report | Maximum 4 pages |
-
----
-
-## 🤝 Contributors
-
-Developed collaboratively by six engineering students
-at EFREI Paris.
-
-The project combines mathematical modeling, software
-engineering, graph algorithms and experimental
-performance analysis.
-
-Each team member contributes to a dedicated module
-while participating in integration, validation
-and academic documentation.
-
----
-
-## 📚 References
-
-- EFREI Paris — Operations Research Project Guidelines, 2026–2027.
-- Operations Research course materials.
-- Transportation problem and transportation simplex methods.
-- Graph theory and Breadth-First Search.
-- [Python Documentation](https://docs.python.org/3/)
-- [Matplotlib Documentation](https://matplotlib.org/stable/)
-- [Mermaid Documentation](https://mermaid.js.org/)
+The academic work also includes a complexity report of four pages maximum and an oral presentation.
 
 ---
 
 <div align="center">
 
-**Transportation Optimization Solver**
+**EFREI Paris — Operations Research · Semester 5**
 
-EFREI Paris · Operations Research · 2026–2027
+Academic Year 2026–2027 · Engineering Student Project
 
-Mathematics • Algorithms • Graph Theory • Optimization
-
-![Tests](https://img.shields.io/badge/Tests-24%2F24-brightgreen?style=flat-square)
-![Optimization](https://img.shields.io/badge/Validated_Resolutions-48%2F48-brightgreen?style=flat-square)
-![Made with Python](https://img.shields.io/badge/Made_with-Python-3776AB?style=flat-square&logo=python&logoColor=white)
+*Mathematics, algorithms and practical optimization.*
 
 </div>
