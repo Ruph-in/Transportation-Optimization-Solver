@@ -8,7 +8,7 @@ from utilitaires import (
     afficher_couts_marginaux
 )
 
-from graphe_BFS import (
+from graphe import (
     construire_graphe,
     bfs,
     detecter_cycle,
