@@ -31,6 +31,10 @@ from visualisation import (
     dessiner_comparaison
 )
 
+import sys
+import subprocess
+
+from graphiques import generer_graphiques
 
 # ==================================================
 # Configuration
@@ -72,10 +76,7 @@ def afficher_tableau(M, P=None, C=None):
 
         tableau.loc["Commandes"] = ligne
 
-    st.dataframe(
-        tableau,
-        use_container_width=True
-    )
+    st.dataframe(tableau, width="stretch")
 
 
 def afficher_figure(fig):
@@ -511,6 +512,7 @@ with graphes:
             )
 
 
+
 # ==================================================
 # ONGLET 4 — Complexité
 # ==================================================
@@ -519,37 +521,172 @@ with complexite:
 
     st.header("Étude de complexité")
 
-    chemin_csv = (
-        RACINE / "resultats" / "mesures.csv"
+    st.write(
+        "Comparez les performances de Nord-Ouest "
+        "et Balas-Hammer sur des problèmes aléatoires."
     )
+
+    dossier_resultats = RACINE / "resultats"
+    dossier_graphiques = RACINE / "graphiques"
+
+    dossier_resultats.mkdir(exist_ok=True)
+    dossier_graphiques.mkdir(exist_ok=True)
+
+    chemin_csv = dossier_resultats / "mesures.csv"
+
+    tailles_disponibles = [
+        10, 40, 100, 400, 1000, 4000, 10000
+    ]
+
+    # --------------------------------------------------
+    # Configuration des expériences
+    # --------------------------------------------------
+
+    with st.expander(
+        "Configuration de l'étude expérimentale",
+        expanded=not chemin_csv.exists()
+    ):
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+
+            tailles = st.multiselect(
+                "Tailles des matrices",
+                options=tailles_disponibles,
+                default=[10, 40, 100]
+            )
+
+        with col2:
+
+            nb_essais = st.number_input(
+                "Nombre d'essais par taille",
+                min_value=1,
+                max_value=100,
+                value=5,
+                step=1
+            )
+
+        st.caption(
+            "Les essais déjà enregistrés sont conservés "
+            "et ne seront pas recalculés."
+        )
+
+        if any(n >= 400 for n in tailles):
+
+            st.warning(
+                "Les grandes matrices peuvent nécessiter "
+                "un temps de calcul très important."
+            )
+
+        lancer_etude = st.button(
+            "Lancer ou compléter l'étude",
+            type="primary",
+            disabled=not tailles,
+            use_container_width=True
+        )
+
+        if lancer_etude:
+
+            try:
+
+                with st.spinner(
+                    "Calcul des performances en cours..."
+                ):
+
+                    resultat = subprocess.run(
+                        [
+                            sys.executable,
+                            str(RACINE / "complexite.py"),
+                            "--tailles",
+                            *[str(n) for n in tailles],
+                            "--essais",
+                            str(nb_essais),
+                            "--sortie",
+                            str(chemin_csv)
+                        ],
+                        cwd=RACINE,
+                        capture_output=True,
+                        text=True
+                    )
+
+                    if resultat.returncode != 0:
+
+                        raise RuntimeError(
+                            resultat.stderr
+                            or resultat.stdout
+                        )
+
+                st.success(
+                    "Les mesures ont été enregistrées."
+                )
+
+            except Exception as erreur:
+
+                st.error(f"Erreur : {erreur}")
+
+    # --------------------------------------------------
+    # Chargement automatique des mesures
+    # --------------------------------------------------
+
+    df = pd.DataFrame()
 
     if chemin_csv.exists():
 
-        df = pd.read_csv(chemin_csv)
+        try:
 
-        c1, c2, c3 = st.columns(3)
+            df = pd.read_csv(chemin_csv)
 
-        c1.metric(
-            "Problèmes aléatoires",
+        except Exception as erreur:
+
+            st.error(
+                f"Impossible de lire les mesures : {erreur}"
+            )
+
+    if df.empty:
+
+        st.info(
+            "Aucune mesure disponible. Lancez une étude "
+            "depuis la configuration ci-dessus."
+        )
+
+    else:
+
+        # --------------------------------------------------
+        # Indicateurs principaux
+        # --------------------------------------------------
+
+        st.divider()
+
+        col1, col2, col3, col4 = st.columns(4)
+
+        col1.metric(
+            "Problèmes étudiés",
             len(df)
         )
 
-        c2.metric(
+        col2.metric(
             "Résolutions",
             len(df) * 2
         )
 
-        c3.metric(
+        col3.metric(
             "Tailles étudiées",
             df["n"].nunique()
         )
 
+        col4.metric(
+            "Protocole réalisé",
+            f"{len(df) / 700 * 100:.1f} %"
+        )
+
+        # --------------------------------------------------
+        # Avancement des expériences
+        # --------------------------------------------------
+
         st.subheader("Avancement des expériences")
 
-        for taille in [
-            10, 40, 100, 400,
-            1000, 4000, 10000
-        ]:
+        for taille in tailles_disponibles:
 
             nombre = df.loc[
                 df["n"] == taille,
@@ -557,24 +694,187 @@ with complexite:
             ].nunique()
 
             st.write(
-                f"n = {taille} : {nombre}/100 essais"
+                f"Matrice {taille} × {taille} "
+                f"— {nombre}/100 essais"
             )
 
-            st.progress(min(nombre / 100, 1.0))
+            st.progress(
+                min(nombre / 100, 1.0)
+            )
 
-        st.subheader("Temps moyens par taille")
+        # --------------------------------------------------
+        # Comparaison des performances
+        # --------------------------------------------------
+
+        st.divider()
+
+        st.subheader("Comparaison des performances")
 
         moyennes = df.groupby("n")[
             ["total_no", "total_bh"]
         ].mean()
 
-        st.dataframe(moyennes)
+        moyennes = moyennes.rename(columns={
+            "total_no": "Nord-Ouest",
+            "total_bh": "Balas-Hammer"
+        })
+
+        st.dataframe(
+            moyennes,
+            use_container_width=True
+        )
 
         st.line_chart(moyennes)
 
-        with st.expander("Données expérimentales"):
+        # Méthode la plus rapide pour chaque taille
 
-            st.dataframe(df)
+        comparaison = moyennes.copy()
+
+        comparaison["Rapport NO / BH"] = (
+            comparaison["Nord-Ouest"]
+            / comparaison["Balas-Hammer"]
+        )
+
+        comparaison["Méthode la plus rapide"] = (
+            comparaison.apply(
+                lambda ligne:
+                "Balas-Hammer"
+                if ligne["Nord-Ouest"]
+                > ligne["Balas-Hammer"]
+                else "Nord-Ouest"
+                if ligne["Nord-Ouest"]
+                < ligne["Balas-Hammer"]
+                else "Égalité",
+                axis=1
+            )
+        )
+
+        st.dataframe(
+            comparaison,
+            use_container_width=True
+        )
+
+        # --------------------------------------------------
+        # Génération automatique des graphiques
+        # --------------------------------------------------
+
+        images = [
+            (
+                "Nuages de points",
+                "nuages_points.png"
+            ),
+            (
+                "Enveloppes supérieures",
+                "enveloppes_superieures.png"
+            ),
+            (
+                "Comparaison des performances",
+                "comparaison.png"
+            )
+        ]
+
+        informations = chemin_csv.stat()
+
+        signature = (
+            informations.st_size,
+            informations.st_mtime_ns
+        )
+
+        graphiques_manquants = any(
+            not (dossier_graphiques / fichier).exists()
+            for _, fichier in images
+        )
+
+        actualiser = st.button(
+            "Actualiser les graphiques"
+        )
+
+        if (
+            actualiser
+            or graphiques_manquants
+            or st.session_state.get(
+                "signature_complexite"
+            ) != signature
+        ):
+
+            try:
+
+                with st.spinner(
+                    "Génération des graphiques..."
+                ):
+
+                    generer_graphiques(chemin_csv)
+
+                st.session_state[
+                    "signature_complexite"
+                ] = signature
+
+            except Exception as erreur:
+
+                st.error(
+                    f"Erreur de génération : {erreur}"
+                )
+
+        # --------------------------------------------------
+        # Affichage des graphiques
+        # --------------------------------------------------
+
+        st.divider()
+
+        st.subheader("Analyse graphique")
+
+        onglet1, onglet2, onglet3 = st.tabs([
+            "Nuages de points",
+            "Enveloppes supérieures",
+            "Comparaison"
+        ])
+
+        for onglet, (titre, fichier) in zip(
+            [onglet1, onglet2, onglet3],
+            images
+        ):
+
+            with onglet:
+
+                chemin = dossier_graphiques / fichier
+
+                st.subheader(titre)
+
+                if chemin.exists():
+
+                    st.image(
+                        str(chemin),
+                        use_container_width=True
+                    )
+
+                    st.download_button(
+                        "Télécharger le graphique",
+                        data=chemin.read_bytes(),
+                        file_name=fichier,
+                        mime="image/png",
+                        key=f"download_{fichier}"
+                    )
+
+                else:
+
+                    st.warning(
+                        "Graphique non disponible."
+                    )
+
+        # --------------------------------------------------
+        # Données expérimentales
+        # --------------------------------------------------
+
+        st.divider()
+
+        with st.expander(
+            "Consulter les données expérimentales"
+        ):
+
+            st.dataframe(
+                df,
+                use_container_width=True
+            )
 
         st.download_button(
             "Télécharger les mesures CSV",
@@ -582,44 +882,6 @@ with complexite:
             file_name="mesures.csv",
             mime="text/csv"
         )
-
-    else:
-
-        st.warning(
-            "Le fichier mesures.csv est introuvable."
-        )
-
-    images = [
-        (
-            "Nuages de points",
-            "nuages_points.png"
-        ),
-        (
-            "Enveloppes supérieures",
-            "enveloppes_superieures.png"
-        ),
-        (
-            "Comparaison des performances",
-            "comparaison.png"
-        )
-    ]
-
-    for titre, fichier in images:
-
-        chemin = RACINE / "graphiques" / fichier
-
-        st.subheader(titre)
-
-        if chemin.exists():
-
-            st.image(
-                str(chemin),
-                use_container_width=True
-            )
-
-        else:
-
-            st.warning(f"{fichier} introuvable.")
 
 
 # ==================================================
