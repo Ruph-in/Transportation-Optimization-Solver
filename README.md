@@ -1,3 +1,4 @@
+
 <div align="center">
 
 # 🚚 Transportation Optimization Solver
@@ -14,11 +15,20 @@
 ![Semestre](https://img.shields.io/badge/Semestre-S5-555555?style=flat-square)
 ![Équipe](https://img.shields.io/badge/Équipe-6_étudiants-7C3AED?style=flat-square)
 
+<br>
+
+[![Launch Application](https://img.shields.io/badge/Launch_Application-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)](https://ruph-in-transportation-optimization-solver-app-2sphtr.streamlit.app)
+
+*Accédez directement à l'application en ligne, sans installation.*
+
+<br>
+
 [Présentation](#présentation) · [Algorithmes](#algorithmes) · [Guide d'utilisation](#guide-dutilisation) · [Résultats](#résultats-et-validation) · [Structure](#structure-du-projet)
 
 </div>
 
 ---
+
 
 ## Présentation
 
