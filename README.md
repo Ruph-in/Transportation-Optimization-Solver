@@ -18,9 +18,7 @@
 
 ## Présentation
 
-Ce projet a été réalisé par six étudiants ingénieurs de l'**EFREI Paris**, dans le cadre du cours de recherche opérationnelle du semestre 5 (2026–2027).
-
-Son objectif est de trouver la répartition des marchandises entre des fournisseurs et des clients qui minimise le coût total du transport, tout en respectant les quantités disponibles et les commandes.
+L'objectif de ce projet est de trouver la répartition des marchandises entre des fournisseurs et des clients qui minimise le coût total du transport, tout en respectant les quantités disponibles et les commandes.
 
 Le solveur construit une proposition initiale avec **Nord-Ouest** ou **Balas-Hammer**, analyse sa structure à l'aide de graphes et du parcours en largeur (BFS), puis l'optimise avec la **méthode du marche-pied avec potentiels**.
 
