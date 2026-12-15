@@ -92,10 +92,9 @@ def maximiser_cycle(A, B, base, cycle,
     for i, j in aretes_moins:
         B[i][j] -= delta
 
-    if arete_entrante is not None:
-
-        # Pendant un pivot, supprimer une seule arête
-        # afin de conserver une base de n+m-1 arêtes
+    if delta == 0:
+        # Pivot dégénéré : supprimer une seule arête
+        # afin de conserver une base sous forme d'arbre
         sortantes = [min(sortantes)]
 
     # Suppression des arêtes sortantes
@@ -150,6 +149,7 @@ def corriger_base(A, B, base, verbose=True):
 # 3. Calcul des potentiels par sommet
 # ==================================================
 
+
 def calculer_potentiels(A, base, verbose=True):
 
     n = len(A)
@@ -160,16 +160,14 @@ def calculer_potentiels(A, base, verbose=True):
 
     graphe = construire_graphe(base, n, m)
 
-    # Fixer arbitrairement le potentiel de P1 à zéro
+    # Fixer le potentiel du premier fournisseur
     u[0] = 0
 
-    # Parcours en largeur du graphe
     ordre, parents = bfs(graphe, "P1")
 
     if len(ordre) != n + m:
         raise ValueError("Le graphe doit etre connexe.")
 
-    # Calcul des potentiels à partir des parents
     for sommet in ordre:
 
         parent = parents[sommet]
@@ -182,23 +180,25 @@ def calculer_potentiels(A, base, verbose=True):
             i = int(sommet[1:]) - 1
             j = int(parent[1:]) - 1
 
-            u[i] = A[i][j] - v[j]
+            u[i] = A[i][j] + v[j]
 
         else:
 
             j = int(sommet[1:]) - 1
             i = int(parent[1:]) - 1
 
-            v[j] = A[i][j] - u[i]
+            v[j] = u[i] - A[i][j]
 
     afficher_potentiels(u, v, verbose=verbose)
 
     return u, v
 
 
+
 # ==================================================
 # 4. Calcul des coûts potentiels
 # ==================================================
+
 
 def couts_potentiels(u, v):
 
@@ -211,14 +211,16 @@ def couts_potentiels(u, v):
 
         for j in range(m):
 
-            M[i][j] = u[i] + v[j]
+            M[i][j] = u[i] - v[j]
 
     return M
+
 
 
 # ==================================================
 # 5. Calcul des coûts marginaux
 # ==================================================
+
 
 def couts_marginaux(A, u, v):
 
@@ -231,9 +233,10 @@ def couts_marginaux(A, u, v):
 
         for j in range(m):
 
-            M[i][j] = A[i][j] - (u[i] + v[j])
+            M[i][j] = A[i][j] - (u[i] - v[j])
 
     return M
+
 
 
 # ==================================================

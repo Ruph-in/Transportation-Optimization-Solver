@@ -61,7 +61,7 @@ def verifier_solution(A, B, P, C, base):
 
         for j in range(m):
 
-            marginal = A[i][j] - u[i] - v[j]
+            marginal = A[i][j] - u[i] + v[j]
 
             if marginal < 0:
 
@@ -79,8 +79,8 @@ def verifier_solution(A, B, P, C, base):
     cout_primal = cout_total(A, B)
 
     cout_dual = (
-        sum(P[i] * u[i] for i in range(n))
-        + sum(C[j] * v[j] for j in range(m))
+            sum(P[i] * u[i] for i in range(n))
+            - sum(C[j] * v[j] for j in range(m))
     )
 
     if cout_primal != cout_dual:
