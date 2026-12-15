@@ -1,145 +1,123 @@
-
 <div align="center">
 
 # 🚚 Transportation Optimization Solver
 
 ### Recherche opérationnelle · Théorie des graphes · Optimisation
 
-**Trouver le meilleur plan de transport au coût le plus faible.**
+**Du premier plan de transport à la solution optimale, en comprenant chaque étape.**
 
 ![Python](https://img.shields.io/badge/Python-3.x-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Interface-Streamlit-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)
-![Tests](https://img.shields.io/badge/Tests-24%2F24-2EA44F?style=for-the-badge)
+![EFREI Paris](https://img.shields.io/badge/EFREI_Paris-2026--2027-003366?style=for-the-badge)
 
-![EFREI Paris](https://img.shields.io/badge/EFREI_Paris-2026--2027-003366?style=flat-square)
-![Semestre](https://img.shields.io/badge/Semestre-S5-555555?style=flat-square)
-![Équipe](https://img.shields.io/badge/Équipe-6_étudiants-7C3AED?style=flat-square)
-
-<br>
-
-[![Launch Application](https://img.shields.io/badge/Launch_Application-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)](https://ruph-in-transportation-optimization-solver-app-2sphtr.streamlit.app)
-
-*Accédez directement à l'application en ligne, sans installation.*
-
-<br>
-
-[Présentation](#présentation) · [Algorithmes](#algorithmes) · [Guide d'utilisation](#guide-dutilisation) · [Résultats](#résultats-et-validation) · [Structure](#structure-du-projet)
+[Présentation](#présentation) · [Démarrage](#démarrage) · [Guide d'utilisation](#guide-dutilisation) · [Algorithmes](#fonctionnement-des-algorithmes) · [Performances](#étude-de-complexité) · [Structure](#structure-du-projet)
 
 </div>
 
 ---
 
-
 ## Présentation
 
-Ce projet a été réalisé par six étudiants ingénieurs de l'**EFREI Paris**, dans le cadre du cours de recherche opérationnelle du semestre 5, pour l'année universitaire 2026–2027.
+Ce projet a été réalisé par six étudiants ingénieurs de l'**EFREI Paris**, dans le cadre du cours de recherche opérationnelle du semestre 5 (2026–2027).
 
-L'objectif est de résoudre des problèmes de transport : comment répartir des marchandises entre plusieurs fournisseurs et plusieurs clients, tout en respectant les quantités disponibles, les commandes et en minimisant le coût total ?
+Son objectif est de trouver la répartition des marchandises entre des fournisseurs et des clients qui minimise le coût total du transport, tout en respectant les quantités disponibles et les commandes.
 
-Le programme traite les problèmes équilibrés, c'est-à-dire ceux pour lesquels la quantité totale disponible est égale à la quantité totale demandée. Il construit un premier plan de transport, analyse sa structure sous forme de graphe, puis améliore le plan jusqu'à obtenir une solution optimale.
+Le solveur construit une proposition initiale avec **Nord-Ouest** ou **Balas-Hammer**, analyse sa structure à l'aide de graphes et du parcours en largeur (BFS), puis l'optimise avec la **méthode du marche-pied avec potentiels**.
 
-L'ensemble est accessible depuis une **application web locale** réalisée avec Streamlit. Le programme en ligne de commande reste également disponible. L'application réunit la résolution, les représentations graphiques, les expériences de complexité et la consultation des traces d'exécution.
+Une interface Streamlit complète le programme d'origine pour rendre les résultats plus faciles à explorer : matrices colorées, graphes de transport, comparaison des performances et traces détaillées des calculs. Le solveur reste utilisable indépendamment de cette interface.
 
-### Le modèle mathématique
+### Essayer l'application
 
-| Symbole | Signification |
-| :---: | --- |
-| $A$ | Matrice des coûts unitaires de transport |
-| $B$ | Matrice des quantités transportées |
-| $P$ | Quantités disponibles chez les fournisseurs |
-| $C$ | Quantités demandées par les clients |
+Pour découvrir directement le projet, cliquez sur le bouton ci-dessous. L'application hébergée s'ouvre dans votre navigateur, sans installation locale.
 
-Pour $n$ fournisseurs et $m$ clients, le coût à minimiser est :
+[![Ouvrir l'application](https://img.shields.io/badge/Ouvrir_l'application-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)](https://ruph-in-transportation-optimization-solver-app-2sphtr.streamlit.app)
 
-$$
-Z = \sum_{i=1}^{n}\sum_{j=1}^{m} a_{ij}b_{ij}
-$$
+Pour exécuter le code sur votre ordinateur ou réaliser vos propres expériences, suivez les instructions ci-dessous.
 
-Chaque fournisseur doit livrer toute sa quantité disponible, chaque client doit recevoir sa commande et aucune quantité transportée ne peut être négative.
+## Démarrage
 
-## Algorithmes
+### 1. Préparer le projet en local
 
-| Méthode | Rôle |
+Cette étape est nécessaire uniquement pour une utilisation locale.
+
+1. Télécharger le dépôt depuis **Code → Download ZIP** sur GitHub, ou le cloner depuis PyCharm.
+2. Si vous avez téléchargé le ZIP, l'extraire, puis ouvrir le dossier du projet dans **PyCharm**.
+3. Dans les paramètres de PyCharm, sélectionner un interpréteur Python 3, de préférence dans un environnement virtuel (`.venv`).
+4. Installer les dépendances de l'application dans cet interpréteur.
+
+| Bibliothèque | Utilisation |
 | --- | --- |
-| **Nord-Ouest (NO)** | Construit un premier plan réalisable en partant du coin supérieur gauche de la matrice. Rapide, mais ne tient pas compte des coûts. |
-| **Balas-Hammer (BH)** | Construit un premier plan en comparant les coûts des lignes et des colonnes. La différence entre les deux coûts les plus faibles sert de pénalité pour guider les choix. |
-| **Graphes et BFS** | Représente les fournisseurs et les clients par un graphe biparti. Le parcours en largeur (BFS) permet de détecter les cycles et d'identifier les composantes connexes. |
-| **Marche-pied avec potentiels** | Recherche les routes susceptibles de réduire le coût, ajuste les quantités le long des cycles et répète ces opérations jusqu'à l'optimum. |
+| Streamlit | Interface web interactive |
+| Matplotlib | Graphiques et matrices colorées |
+| NetworkX | Représentation graphique des réseaux de transport |
+| Pandas | Lecture et présentation des tableaux de résultats |
+| NumPy | Calculs numériques et traitement des données |
 
-Avant l'optimisation, la base de transport est corrigée si nécessaire : les cycles sont supprimés et des arêtes de quantité nulle peuvent être ajoutées pour obtenir un arbre connexe comportant $n+m-1$ arêtes.
+Si le fichier `requirements.txt` est présent, PyCharm permet d'installer les dépendances qu'il déclare. Sinon, elles peuvent être ajoutées depuis **Settings → Project → Python Interpreter** (le chemin peut varier selon la version de PyCharm), en recherchant les cinq bibliothèques ci-dessus.
 
-Les potentiels des fournisseurs et des clients permettent de calculer les coûts marginaux $r_{ij}=a_{ij}-u_i-v_j$. Un coût marginal négatif indique une possibilité d'amélioration. Lorsque tous les coûts marginaux hors base sont positifs ou nuls, la solution réalisable est optimale. La règle de Bland est utilisée pour éviter les cycles de bases lors des pivots dégénérés.
+<details>
+<summary>Installation alternative depuis le terminal de PyCharm</summary>
 
-```mermaid
-flowchart TD
-    A[Lecture et validation du problème] --> B{Méthode initiale}
-    B --> C[Nord-Ouest]
-    B --> D[Balas-Hammer]
-    C --> E[Construction et correction du graphe]
-    D --> E
-    E --> F[Calcul des potentiels et coûts marginaux]
-    F --> G{Coûts marginaux hors base non négatifs ?}
-    G -- Non --> H[Ajustement des quantités sur un cycle]
-    H --> F
-    G -- Oui --> I[Plan optimal et coût minimum]
-    classDef final fill:#DCFCE7,stroke:#15803D,color:#14532D
-    class I final
+Si vous préférez utiliser le terminal avec l'environnement Python du projet activé :
+
+```bash
+python -m pip install -r requirements.txt
 ```
+
+Si le fichier de dépendances n'est pas disponible :
+
+```bash
+python -m pip install streamlit matplotlib networkx pandas numpy
+```
+
+</details>
+
+### 2. Choisir son mode d'utilisation
+
+| Mode | Comment démarrer | Pour quoi faire ? |
+| --- | --- | --- |
+| **Application en ligne** | Bouton de la section [Présentation](#présentation) | Découvrir le projet sans installation |
+| **Application locale** | Exécuter [`lancer_app.py`](lancer_app.py) dans PyCharm | Explorer les résultats et réaliser ses propres expériences |
+| **Console (CLI)** | Exécuter [`main.py`](main.py) dans PyCharm | Suivre directement les étapes de l'algorithme |
+
+Pour lancer l'interface locale, ouvrir `lancer_app.py`, faire un clic droit et sélectionner **Run 'lancer_app'**. Le serveur démarre et le navigateur s'ouvre normalement sur `localhost:8501` (ou sur le port indiqué dans la console).
+
+Il n'est pas nécessaire d'exécuter `app.py`, `complexite.py` ou `graphiques.py` au préalable. Pour arrêter le serveur local, utiliser le bouton **Stop** de PyCharm.
+
+Pour utiliser uniquement la console, lancer `main.py`, choisir le numéro d'un problème et la méthode d'initialisation, puis suivre les matrices et les calculs affichés dans la console Run. Aucune commande de lancement n'est nécessaire.
 
 ---
 
 ## Guide d'utilisation
 
-Le parcours suivant utilise le **problème 1** parmi les 24 problèmes fournis. Il permet de découvrir les cinq onglets de l'application, de la lecture des données jusqu'à l'analyse des performances.
+Prenons le **problème 1** parmi les 24 instances fournies. Cet exemple permet de parcourir l'interface dans un ordre logique, depuis les données jusqu'à la vérification du résultat.
 
-### 01 · Lancer l'application depuis PyCharm
-
-1. Ouvrir le dossier du projet dans **PyCharm** et sélectionner l'interpréteur Python du projet.
-2. Ouvrir le fichier [`lancer_app.py`](lancer_app.py).
-3. Faire un clic droit sur le fichier et sélectionner **Run 'lancer_app'**, ou utiliser le bouton vert ▶.
-4. L'application s'ouvre dans le navigateur, normalement à l'adresse [localhost:8501](http://localhost:8501).
-
-> Les bibliothèques nécessaires à l'interface sont Streamlit, Matplotlib, NetworkX, Pandas et NumPy. Elles doivent être disponibles dans l'interpréteur Python sélectionné. Si nécessaire, elles peuvent être ajoutées depuis les paramètres de l'interpréteur dans PyCharm.
-
-Il n'est pas nécessaire de lancer `app.py`, `complexite.py` ou `graphiques.py` séparément pour utiliser le tableau de bord. Le fichier `lancer_app.py` démarre le serveur Streamlit dans le bon dossier de travail.
-
-### 02 · Accueil — Sélectionner un problème
+### 01 · Accueil — Comprendre le problème
 
 Dans le menu latéral, sélectionner **Problème 1**, choisir **Nord-Ouest**, puis cliquer sur **Résoudre le problème**.
 
-L'onglet **Accueil** affiche les dimensions du problème, la quantité totale à transporter, la matrice des coûts et sa représentation colorée.
+L'onglet **Accueil** présente les données du problème : nombre de fournisseurs, nombre de clients, quantité totale et matrice des coûts unitaires.
 
-Le problème 1 comporte deux fournisseurs et deux clients, avec les données suivantes :
-
-| Coût unitaire | Client C1 | Client C2 | Quantité disponible |
+| Coût unitaire | Client C1 | Client C2 | Provision |
 | :--- | ---: | ---: | ---: |
 | Fournisseur P1 | 30 | 20 | 100 |
 | Fournisseur P2 | 10 | 50 | 100 |
 | **Commande** | **100** | **100** | **200** |
 
-Il faut distribuer 200 unités au total. Le problème est équilibré : les fournisseurs disposent ensemble de 200 unités et les clients demandent exactement 200 unités.
+Par exemple, transporter une unité de P1 vers C1 coûte 30. Les fournisseurs disposent de 200 unités et les clients en demandent exactement 200 : le problème est **équilibré**.
 
-### 03 · Résolution — Comprendre le plan optimal
+### 02 · Résolution — Comparer le plan initial et le plan optimal
 
-L'onglet **Résolution** présente le plan initial, le plan optimal, leurs coûts et les économies réalisées. Les matrices colorées permettent de repérer rapidement les routes utilisées.
+Une fois le calcul terminé, ouvrir l'onglet **Résolution**. Les tableaux et les matrices colorées présentent les quantités transportées avant et après l'optimisation, ainsi que les coûts correspondants.
 
-Avec Nord-Ouest, le premier plan envoie 100 unités de P1 vers C1 et 100 unités de P2 vers C2. Ce plan respecte les commandes, mais utilise deux routes coûteuses.
+Avec Nord-Ouest, le premier plan est réalisable, mais ne tient pas compte des prix. Le marche-pied réaffecte ensuite les marchandises aux routes moins coûteuses.
 
-| Plan initial (quantités) | C1 | C2 |
-| :--- | ---: | ---: |
-| P1 | 100 | 0 |
-| P2 | 0 | 100 |
-
-Coût initial : $100\times30 + 100\times50 = 8\,000$.
-
-La méthode du marche-pied redistribue les quantités sur les routes moins coûteuses, sans modifier les quantités totales livrées ou reçues.
-
-| Plan optimal (quantités) | C1 | C2 |
-| :--- | ---: | ---: |
-| P1 | 0 | 100 |
-| P2 | 100 | 0 |
-
-Coût optimal : $100\times20 + 100\times10 = 3\,000$.
+| Trajet | Plan initial (unités) | Plan optimal (unités) | Coût unitaire |
+| --- | ---: | ---: | ---: |
+| P1 → C1 | 100 | 0 | 30 |
+| P1 → C2 | 0 | 100 | 20 |
+| P2 → C1 | 0 | 100 | 10 |
+| P2 → C2 | 100 | 0 | 50 |
 
 <div align="center">
 
@@ -149,147 +127,231 @@ Coût optimal : $100\times20 + 100\times10 = 3\,000$.
 
 </div>
 
-L'onglet affiche également les potentiels des fournisseurs et des clients, les coûts potentiels et les coûts marginaux. Un message de validation apparaît lorsque les coûts marginaux sont tous positifs ou nuls.
+Les coûts sont calculés en multipliant chaque quantité par son coût unitaire :
 
-Pour comparer les méthodes, retourner dans le menu latéral, choisir **Balas-Hammer** et cliquer de nouveau sur **Résoudre le problème**. Sur cet exemple, Balas-Hammer trouve directement un plan de coût 3 000 lors de l'initialisation. Après vérification et optimisation de la base, le coût final reste le même.
+- Avant optimisation : $100\times30 + 100\times50 = 8\,000$.
+- Après optimisation : $100\times20 + 100\times10 = 3\,000$.
 
-### 04 · Graphes et BFS — Visualiser les routes
+L'onglet affiche également les **potentiels finaux**, les coûts potentiels et les coûts marginaux. Ces derniers permettent de vérifier l'optimalité : lorsqu'ils sont tous positifs ou nuls pour une base réalisable, aucune amélioration de coût n'est nécessaire.
 
-L'onglet **Graphes et BFS** affiche les graphes initial et optimal côte à côte, ainsi que le nombre d'arêtes et de composantes connexes.
+> **À savoir :** les résultats affichés correspondent à une résolution terminée, et non à une animation des itérations. Pour voir comment le solveur est arrivé à ce résultat, consulter l'onglet **Traces**.
+
+### 03 · Graphes et BFS — Visualiser les routes
+
+Ouvrir l'onglet **Graphes et BFS** pour comparer les graphes initial et optimal et observer le nombre d'arêtes et de composantes connexes.
+
+```mermaid
+flowchart LR
+    subgraph Initial[Plan initial — Nord-Ouest]
+        direction LR
+        P1((P1)) ---|100| C1((C1))
+        P2((P2)) ---|100| C2((C2))
+    end
+    subgraph Optimal[Plan optimal — routes positives]
+        direction LR
+        Q1((P1)) ---|100| D2((C2))
+        Q2((P2)) ---|100| D1((C1))
+    end
+    classDef fournisseur fill:#DBEAFE,stroke:#2563EB,color:#1E3A8A
+    classDef client fill:#D1FAE5,stroke:#0D9488,color:#134E4A
+    class P1,P2,Q1,Q2 fournisseur
+    class C1,C2,D1,D2 client
+```
+
+*Schéma explicatif des flux positifs du problème 1, distinct du graphe complet de la base.*
 
 | Élément graphique | Signification |
 | --- | --- |
-| 🔵 Sommets bleus | Fournisseurs P1, P2, etc. |
-| 🟢 Sommets verts | Clients C1, C2, etc. |
-| Traits continus | Routes transportant une quantité positive |
+| Sommets bleus | Fournisseurs |
+| Sommets verts | Clients |
+| Traits continus | Arêtes de quantité positive |
 | Traits orange discontinus | Arêtes de base de quantité nulle |
 | Valeurs sur les arêtes | Quantités transportées |
 
-Dans le problème 1, les routes de quantité positive passent de P1–C1 et P2–C2 à P1–C2 et P2–C1. Les deux routes positives du plan optimal ne suffisent pas à former un arbre sur les quatre sommets : une arête de base de quantité nulle complète la structure.
+Le graphe de transport est **biparti** : une arête relie toujours un fournisseur à un client. Pour calculer les potentiels, le solveur utilise une base formant un arbre, connexe et sans cycle, de $n+m-1$ arêtes.
 
-Le graphe optimal est connexe, sans cycle et comporte $2+2-1=3$ arêtes de base. L'interface permet de vérifier ces propriétés visuellement.
+Dans cet exemple, les deux routes positives sont complétées par une arête de quantité nulle. Elle ne modifie ni les quantités livrées ni le coût total. Lors d'une correction de connexité, les arêtes admissibles sont ajoutées par coût croissant, sans créer de cycle.
 
-NetworkX est utilisé uniquement pour le dessin des graphes. Notre propre module `graphe.py` réalise le BFS, la détection des cycles et l'analyse de la connexité. L'interface actuelle présente les états initial et optimal ; elle n'anime pas chaque pivot intermédiaire.
+NetworkX sert au dessin des graphes ; les parcours BFS, la détection des cycles et la connexité sont traités par le module `graphe.py` du projet.
 
-### 05 · Complexité — Mesurer et comparer les performances
+### 04 · Traces — Suivre les calculs étape par étape
 
-L'onglet **Complexité** est indépendant du problème choisi dans le menu latéral. Il compare Nord-Ouest et Balas-Hammer sur des problèmes équilibrés générés aléatoirement.
+L'onglet **Traces** est le complément essentiel des représentations visuelles. Il affiche la trace textuelle de la résolution effectuée, avec les étapes intermédiaires que les autres onglets ne montrent pas :
 
-Si le fichier `resultats/mesures.csv` existe, les mesures sont chargées automatiquement. Les graphiques sont générés ou actualisés par l'application lorsque nécessaire. Aucun calcul préalable dans PyCharm n'est requis.
+- construction de la proposition initiale et calcul de son coût ;
+- détection des cycles et correction de la connexité ;
+- calcul des potentiels et des coûts marginaux à chaque itération ;
+- choix de l'arête améliorante, calcul de $\delta$, ajustement des quantités et suppression des arêtes sortantes ;
+- vérification de l'optimalité et affichage du coût final.
 
-Pour réaliser une petite étude depuis l'application :
+Pour le problème 1 avec Nord-Ouest, la trace permet de retrouver le passage du coût **8 000** au coût **3 000**, grâce à un déplacement de 100 unités sur le cycle améliorant.
+
+La trace de la résolution peut être téléchargée au format `.txt`. Les traces précédemment générées sont également consultables si elles sont présentes dans le dossier `traces/`.
+
+### 05 · Comparer avec Balas-Hammer
+
+Revenir au menu latéral, conserver le problème 1, sélectionner **Balas-Hammer** et cliquer de nouveau sur **Résoudre le problème**. Les onglets de résolution, de graphes et de traces permettent alors d'examiner cette nouvelle exécution.
+
+| Méthode d'initialisation | Coût initial | Coût optimal |
+| --- | ---: | ---: |
+| Nord-Ouest | 8 000 | 3 000 |
+| Balas-Hammer | 3 000 | 3 000 |
+
+Balas-Hammer tient compte des coûts et trouve déjà le plan optimal sur cet exemple. Le marche-pied vérifie néanmoins son optimalité. Sur d'autres problèmes, des améliorations supplémentaires peuvent être nécessaires.
+
+### 06 · Complexité — Explorer les performances
+
+L'onglet **Complexité** ne dépend pas du problème sélectionné dans le menu latéral. Il utilise des problèmes de transport aléatoires pour comparer les temps CPU des deux stratégies.
+
+Les mesures existantes sont chargées depuis `resultats/mesures.csv` et les graphiques sont générés ou actualisés automatiquement lorsque nécessaire. Il n'est pas indispensable de relancer les expériences pour consulter les résultats disponibles.
+
+Pour créer ou compléter une petite étude, de préférence **en local** :
 
 1. Ouvrir **Configuration de l'étude expérimentale**.
-2. Sélectionner, par exemple, les tailles 10 et 40, puis fixer le nombre d'essais à 5 par taille.
-3. Cliquer sur **Lancer ou compléter l'étude**. Les essais déjà présents dans le CSV sont conservés ; seuls les essais manquants parmi ceux demandés sont calculés.
-4. À la fin des calculs, consulter les indicateurs, les tableaux de temps moyens et les trois représentations graphiques.
+2. Sélectionner les tailles 10 et 40, par exemple, et demander 5 essais par taille.
+3. Cliquer sur **Lancer ou compléter l'étude**. Les essais déjà enregistrés sont conservés ; seuls les essais manquants sont calculés.
+4. Attendre la fin des calculs, puis consulter les tableaux et graphiques. Les images et les mesures CSV peuvent être téléchargées.
 
-| Représentation | Utilité |
-| --- | --- |
-| **Nuages de points** | Visualiser les temps CPU mesurés pour chaque méthode et chaque phase de résolution. |
-| **Enveloppes supérieures** | Observer les temps maximaux mesurés et estimer leur croissance. |
-| **Comparaison** | Comparer les temps totaux de Nord-Ouest et de Balas-Hammer. |
+Le bouton **Actualiser les graphiques** les régénère à partir des mesures disponibles, sans refaire les calculs.
 
-Les graphiques et le fichier CSV peuvent être téléchargés directement depuis l'interface. Le bouton **Actualiser les graphiques** permet de les régénérer sans relancer les mesures.
-
-> **Important :** les grandes matrices peuvent demander beaucoup de temps et de mémoire. Les expériences ne démarrent pas automatiquement à l'ouverture de l'application. Pendant une nouvelle étude, l'interface attend la fin des calculs. Pour une comparaison fiable, ne pas mélanger dans un même CSV des mesures provenant de machines ou de versions d'algorithmes différentes.
-
-### 06 · Traces — Consulter le détail des calculs
-
-L'onglet **Traces** affiche la trace complète de la résolution actuelle. Elle permet de retrouver les étapes intermédiaires qui ne sont pas représentées dans les graphes : initialisation, cycles, potentiels, coûts marginaux, ajustements et résultat final.
-
-Il est possible de télécharger cette trace au format `.txt`. Si le dossier `traces/` contient les fichiers générés, ils sont également accessibles depuis un menu de sélection.
-
-Les traces officielles des 24 problèmes, pour les deux méthodes, peuvent être générées en exécutant `generer_traces.py` depuis PyCharm. L'application permet de les consulter ; elle ne génère pas automatiquement les 48 fichiers officiels.
-
-Pour fermer l'application, arrêter `lancer_app.py` à l'aide du bouton Stop de PyCharm. Fermer uniquement le navigateur ne suffit pas à arrêter le serveur.
+> **Important :** les grandes matrices peuvent demander beaucoup de temps et de mémoire. L'hébergement en ligne dispose de ressources limitées et les fichiers générés sur le serveur ne sont pas nécessairement conservés. Pour une étude fiable, utiliser une même machine et une même version des algorithmes, sans mélanger les mesures locales avec celles du serveur. Conserver un nouveau CSV lorsque l'implémentation change.
 
 ---
 
-## Résultats et validation
+## Fonctionnement des algorithmes
 
-### Tests du solveur
+### Le modèle mathématique
 
-<div align="center">
+Pour $n$ fournisseurs et $m$ clients, $a_{ij}$ désigne le coût unitaire du trajet entre le fournisseur $i$ et le client $j$, tandis que $b_{ij}$ représente la quantité transportée sur ce trajet.
 
-| Problèmes validés | Résolutions validées | Échecs |
-| :---: | :---: | :---: |
-| **24 / 24** | **48 / 48** | **0** |
+Le problème consiste à minimiser :
 
-</div>
+$$
+Z=\sum_{i=1}^{n}\sum_{j=1}^{m}a_{ij}b_{ij}
+$$
 
-Les deux méthodes d'initialisation ont atteint le même coût optimal pour chacun des 24 problèmes fournis. Les plans optimaux peuvent toutefois être différents lorsque plusieurs solutions ont le même coût.
+Sous les contraintes :
 
-Les tests vérifient le respect des provisions et des commandes, la validité des quantités, la structure de la base, les coûts marginaux et l'égalité des coûts primal et dual. Ils peuvent être relancés depuis PyCharm avec `tests.py`.
+$$
+\sum_{j=1}^{m}b_{ij}=P_i,\qquad
+\sum_{i=1}^{n}b_{ij}=C_j,\qquad b_{ij}\geq0
+$$
 
-### Étude expérimentale de complexité
+Chaque fournisseur livre sa provision $P_i$, chaque client reçoit sa commande $C_j$ et aucune quantité n'est négative.
 
-Notre étude documentée comprend **300 problèmes aléatoires et 600 résolutions**, à raison de 100 essais pour chacune des trois tailles mesurées. Les deux méthodes sont comparées sur les mêmes instances.
+### Les étapes de résolution
 
-| Taille | Nord-Ouest + marche-pied | Balas-Hammer + marche-pied | Rapport NO / BH |
-| :---: | ---: | ---: | ---: |
+| Étape | Fonctionnement |
+| --- | --- |
+| **Nord-Ouest** | Remplit les cases depuis le coin supérieur gauche, en affectant le minimum entre la provision et la commande restantes. |
+| **Balas-Hammer** | Calcule les pénalités à partir des deux plus petits coûts disponibles. Choisit une ligne ou colonne de pénalité maximale, puis sa case de coût minimal. |
+| **Graphes et BFS** | Construit la liste d'adjacence, explore les sommets, détecte les cycles et identifie les composantes connexes. |
+| **Correction de la base** | Élimine les cycles et complète les composantes par des arêtes de quantité nulle jusqu'à obtenir un arbre. |
+| **Marche-pied avec potentiels** | Calcule les coûts marginaux, ajoute une arête améliorante et ajuste les quantités sur le cycle créé, jusqu'à l'optimalité. |
+
+```mermaid
+flowchart TD
+    A[Lecture du problème] --> B{Méthode initiale}
+    B --> C[Nord-Ouest]
+    B --> D[Balas-Hammer]
+    C --> E[Correction de la base : cycles et connexité]
+    D --> E
+    E --> F[Potentiels et coûts marginaux]
+    F --> G{Tous les coûts marginaux non négatifs ?}
+    G -- Non --> H[Arête améliorante et ajustement sur le cycle]
+    H --> E
+    G -- Oui --> I[Plan optimal et coût minimum]
+    classDef final fill:#DCFCE7,stroke:#15803D,color:#14532D
+    class I final
+```
+
+Dans la convention académique, les potentiels vérifient $u_i-v_j=a_{ij}$ sur les arêtes de base. On calcule alors le coût potentiel $u_i-v_j$ et le coût marginal $r_{ij}=a_{ij}-(u_i-v_j)$. Une convention équivalente, utilisée dans des versions antérieures du solveur, emploie la somme des potentiels en inversant le signe des potentiels clients.
+
+Si un coût marginal est négatif, le solveur peut introduire l'arête correspondante dans la base. Il alterne les signes sur le cycle et choisit la plus grande quantité admissible $\delta$, égale au minimum des quantités sur les cases de signe moins. Un pivot de quantité nulle modifie la base sans changer le plan ni son coût ; une gestion spécifique des pivots dégénérés limite le risque de bouclage.
+
+---
+
+## Étude de complexité
+
+Le protocole compare les deux initialisations sur les mêmes problèmes équilibrés générés aléatoirement. Quatre temps CPU sont mesurés : les deux initialisations ($\theta_{NO}$ et $\theta_{BH}$), puis le marche-pied après chacune ($t_{NO}$ et $t_{BH}$).
+
+| Graphique | Interprétation |
+| --- | --- |
+| Nuages de points | Dispersion des temps selon la taille des problèmes |
+| Enveloppes supérieures | Maximums observés pour chaque taille |
+| Comparaison | Rapport entre les temps totaux des deux stratégies |
+
+Le rapport de comparaison est :
+
+$$
+R=\frac{\theta_{NO}+t_{NO}}{\theta_{BH}+t_{BH}}
+$$
+
+Si $R>1$, Balas-Hammer suivi du marche-pied est plus rapide pour l'instance concernée. Si $R<1$, Nord-Ouest suivi du marche-pied est plus rapide.
+
+<details>
+<summary><strong>Résultats d'une étude expérimentale antérieure (300 problèmes)</strong></summary>
+
+| Taille | Temps total moyen NO | Temps total moyen BH | Rapport des moyennes |
+| ---: | ---: | ---: | ---: |
 | 10 × 10 | 0,001514 s | 0,000615 s | 2,46× |
 | 40 × 40 | 0,289939 s | 0,024917 s | 11,64× |
 | 100 × 100 | 14,445158 s | 0,476870 s | 30,29× |
 
-*Temps CPU moyens en secondes. Le rapport est calculé à partir des deux temps moyens.*
+Sur cet échantillon de 300 instances (600 résolutions), Nord-Ouest est plus rapide à l'initialisation, mais Balas-Hammer est globalement plus rapide. Pour la taille 100, le temps total moyen est réduit d'environ 96,7 %.
 
-Nord-Ouest est plus rapide pour construire le plan initial, mais Balas-Hammer est plus rapide au total sur les instances mesurées. À la taille 100, le temps total moyen est réduit d'environ **96,7 %** avec Balas-Hammer.
-
-<details>
-<summary><strong>Voir le graphique de comparaison des performances</strong></summary>
-
-![Comparaison des performances des deux méthodes](graphiques/comparaison.png)
-
-*Graphique des rapports de temps totaux. Une valeur supérieure à 1 indique que Balas-Hammer est plus rapide pour l'instance concernée. La courbe relie les rapports maximaux observés.*
+Ces chiffres sont issus d'une version antérieure du solveur et ne constituent pas une mesure de la version actuelle. Le tableau de bord présente les données réellement disponibles dans son CSV.
 
 </details>
 
-Le protocole complet prévoit 700 problèmes aléatoires sur sept tailles. Les tailles 400, 1 000, 4 000 et 10 000 n'ont pas été complétées dans l'étude documentée, en raison du coût des calculs. Ces mesures décrivent les performances observées et ne constituent pas une preuve de complexité au pire cas.
+Le protocole académique prévoit 100 réalisations pour chacune des sept tailles 10, 40, 100, 400, 1 000, 4 000 et 10 000. L'étude historique ci-dessus est partielle ; les maximums mesurés donnent une indication expérimentale et non une preuve de complexité théorique au pire cas.
 
-Les chiffres ci-dessus correspondent au jeu de 300 mesures utilisé dans l'étude. Le tableau de bord affiche les données réellement présentes dans son fichier CSV, qui peuvent être différentes si l'étude est partielle ou a été complétée depuis.
+## Validation
 
----
+Le solveur a été validé sur les 24 problèmes fournis avec les deux méthodes d'initialisation lors des tests précédents, soit 48 résolutions réussies. Les deux méthodes atteignent le même coût optimal, même si plusieurs plans optimaux peuvent exister.
+
+Les tests contrôlent notamment les provisions et les commandes, les quantités non négatives, la structure de la base, les coûts marginaux et la cohérence du coût optimal avec les potentiels.
+
+Pour vérifier la version que vous utilisez, exécuter [`tests.py`](tests.py) depuis PyCharm. Il est recommandé de relancer les tests après toute modification des algorithmes.
 
 ## Structure du projet
 
 ```text
 .
-├── lancer_app.py        # Lanceur de l'application depuis PyCharm
-├── app.py               # Interface Streamlit
-├── visualisation.py     # Dessin des graphes et matrices colorées
+├── lancer_app.py         # Démarrage de l'interface locale
+├── app.py                # Interface Streamlit
+├── visualisation.py      # Graphes et matrices colorées
 │
-├── main.py              # Programme principal en mode console
-├── utilitaires.py       # Lecture, validation et affichage des données
-├── initialisation.py    # Nord-Ouest et Balas-Hammer
-├── graphe.py            # BFS, cycles et connexité
-├── marche_pied.py       # Optimisation avec potentiels
+├── main.py               # Programme principal en mode console
+├── utilitaires.py        # Lecture, validation, affichage et coût total
+├── initialisation.py     # Nord-Ouest et Balas-Hammer
+├── graphe.py             # BFS, cycles et connexité
+├── marche_pied.py        # Optimisation avec potentiels
 │
-├── tests.py             # Tests de résolution et d'optimalité
-├── generer_traces.py    # Génération des traces officielles
-├── complexite.py        # Expériences et mesures CPU
-├── graphiques.py        # Analyse et graphiques de complexité
+├── tests.py              # Tests du solveur
+├── generer_traces.py     # Génération des traces texte
+├── complexite.py         # Expériences et mesures CPU
+├── graphiques.py         # Graphiques de performance
 │
-├── problemes/           # 24 fichiers de problèmes de transport
-├── traces/              # Traces d'exécution générées
-├── resultats/           # Mesures expérimentales (mesures.csv)
-├── graphiques/          # Trois fichiers PNG générés
+├── problemes/            # 24 problèmes de transport (.txt)
+├── traces/               # Traces d'exécution (.txt)
+├── resultats/            # Mesures expérimentales (.csv)
+├── graphiques/           # Graphiques générés (.png)
 └── README.md
 ```
 
-### Autres modes d'exécution
+### Exécutions indépendantes dans PyCharm
 
-Le projet peut aussi être utilisé sans l'interface graphique. Dans PyCharm, faire un clic droit sur le fichier souhaité et sélectionner **Run**.
-
-| Fichier | Utilisation |
+| Fichier | Quand l'utiliser ? |
 | --- | --- |
-| `main.py` | Résoudre un problème en mode console à partir du menu interactif. |
-| `tests.py` | Vérifier les 24 problèmes avec les deux méthodes. |
-| `generer_traces.py` | Produire les traces de résolution au format texte. |
-| `complexite.py` | Effectuer les expériences indépendamment de Streamlit. Attention aux grandes tailles du protocole par défaut. |
-| `graphiques.py` | Produire les graphiques à partir des mesures enregistrées. |
+| `lancer_app.py` | Pour démarrer le tableau de bord local. |
+| `main.py` | Pour résoudre un problème et suivre les calculs dans la console. |
+| `tests.py` | Pour vérifier les 24 problèmes avec les deux méthodes. |
+| `generer_traces.py` | Pour produire les 48 traces des deux méthodes, indépendamment de l'interface. |
+| `complexite.py` | Pour réaliser une étude expérimentale en dehors de Streamlit. Vérifier les tailles et le nombre d'essais avant le lancement. |
+| `graphiques.py` | Pour générer les graphiques à partir d'un CSV de mesures existant. |
 
-Les autres fichiers Python sont des modules appelés par ces programmes. Il n'est pas nécessaire de les exécuter séparément.
+Les autres fichiers sont des modules appelés automatiquement par ces programmes. Les dossiers de résultats et de traces peuvent être créés lors des exécutions. L'application permet de consulter les traces ; elle ne génère pas automatiquement les 48 fichiers de l'étude académique.
 
 ## Technologies et organisation
 
@@ -302,7 +364,7 @@ Les autres fichiers Python sont des modules appelés par ces programmes. Il n'es
 ![NumPy](https://img.shields.io/badge/NumPy-013243?style=flat-square&logo=numpy&logoColor=white)
 ![Git](https://img.shields.io/badge/Git-F05032?style=flat-square&logo=git&logoColor=white)
 
-Le travail a été réparti en six parties : gestion des données, initialisation, graphes et BFS, optimisation, intégration et tests, étude de complexité. L'interface graphique vient compléter ces parties sans remplacer les algorithmes développés par l'équipe.
+Le projet académique couvre la gestion des données, l'initialisation, la théorie des graphes, l'optimisation, les tests et l'étude de complexité. L'interface web est une extension du projet, qui rend ces algorithmes accessibles et facilite l'interprétation de leurs résultats.
 
 ---
 
